@@ -5,55 +5,21 @@ import Auth from './Auth'
 import {
   LayoutDashboard, Users, CalendarDays, Trophy, Wallet,
   MessageCircle, Bell, Search, Menu, X, ChevronRight,
-  Plus, MapPin, Clock3, TrendingUp, Award, LogOut,
-  Settings, Activity, ShieldCheck, CalendarCheck
+  MapPin, Clock3, TrendingUp, Activity, Settings,
+  LogOut, Plus, CalendarCheck, Award
 } from 'lucide-react'
-import './styles.css'
 
 const players = [
-  {
-    id: 1, name: 'Anand Reddy', role: 'Batter',
-    number: 10, runs: 842, wickets: 2, avg: '42.1'
-  },
-  {
-    id: 2, name: 'Rahul Kumar', role: 'All-rounder',
-    number: 7, runs: 625, wickets: 18, avg: '31.2'
-  },
-  {
-    id: 3, name: 'Sai Teja', role: 'Bowler',
-    number: 18, runs: 112, wickets: 27, avg: '14.0'
-  },
-  {
-    id: 4, name: 'Kiran Kumar', role: 'Wicketkeeper',
-    number: 1, runs: 498, wickets: 0, avg: '27.6'
-  }
+  { id: 1, name: 'Anand Reddy', role: 'Batter', number: 10, runs: 842, wickets: 2, avg: 42.1 },
+  { id: 2, name: 'Rahul Kumar', role: 'All-rounder', number: 7, runs: 625, wickets: 18, avg: 31.2 },
+  { id: 3, name: 'Sai Teja', role: 'Bowler', number: 18, runs: 112, wickets: 27, avg: 14.0 },
+  { id: 4, name: 'Kiran Kumar', role: 'Wicketkeeper', number: 1, runs: 498, wickets: 0, avg: 27.6 }
 ]
 
 const matches = [
-  {
-    id: 1,
-    opponent: 'Thunder Strikers',
-    date: '28 DEC 2026',
-    venue: 'Gachibowli Cricket Ground',
-    time: '7:00 AM',
-    status: 'Upcoming'
-  },
-  {
-    id: 2,
-    opponent: 'Royal Challengers',
-    date: '15 DEC 2026',
-    venue: 'Madhapur Sports Arena',
-    time: '8:00 AM',
-    status: 'Won by 26 runs'
-  },
-  {
-    id: 3,
-    opponent: 'Rising Stars',
-    date: '08 DEC 2026',
-    venue: 'Kondapur Turf',
-    time: '6:30 AM',
-    status: 'Lost by 4 wickets'
-  }
+  { id: 1, opponent: 'Thunder Strikers', date: '28 DEC 2026', venue: 'Gachibowli Cricket Ground', time: '7:00 AM', status: 'Upcoming' },
+  { id: 2, opponent: 'Royal Challengers', date: '15 DEC 2026', venue: 'Madhapur Sports Arena', time: '8:00 AM', status: 'Won by 26 runs' },
+  { id: 3, opponent: 'Rising Stars', date: '08 DEC 2026', venue: 'Kondapur Turf', time: '6:30 AM', status: 'Lost by 4 wickets' }
 ]
 
 const navigation = [
@@ -65,7 +31,7 @@ const navigation = [
   { label: 'Community', icon: MessageCircle }
 ]
 
-function Stat({ icon: Icon, label, value, note }) {
+function StatCard({ icon: Icon, label, value, note }) {
   return (
     <div className="stat-card">
       <div className="stat-top">
@@ -74,6 +40,21 @@ function Stat({ icon: Icon, label, value, note }) {
       </div>
       <h2>{value}</h2>
       <small>{note}</small>
+    </div>
+  )
+}
+
+function PlayerCard({ player }) {
+  return (
+    <div className="player-card">
+      <div className="player-number">{player.number}</div>
+      <h4>{player.name}</h4>
+      <span className="player-role">{player.role}</span>
+      <div className="player-stats">
+        <div><strong>{player.runs}</strong><small>Runs</small></div>
+        <div><strong>{player.wickets}</strong><small>Wickets</small></div>
+        <div><strong>{player.avg}</strong><small>Average</small></div>
+      </div>
     </div>
   )
 }
@@ -93,10 +74,10 @@ function Dashboard({ filteredPlayers, choose }) {
       </div>
 
       <div className="stats-grid">
-        <Stat icon={Users} label="Total Players" value="18" note="Active squad members" />
-        <Stat icon={CalendarCheck} label="Matches Played" value="12" note="This season" />
-        <Stat icon={Trophy} label="Matches Won" value="8" note="66.7% win rate" />
-        <Stat icon={Activity} label="Win Rate" value="66.7%" note="Season performance" />
+        <StatCard icon={Users} label="Total Players" value="18" note="Active squad members" />
+        <StatCard icon={CalendarCheck} label="Matches Played" value="12" note="This season" />
+        <StatCard icon={Trophy} label="Matches Won" value="8" note="66.7% win rate" />
+        <StatCard icon={Activity} label="Win Rate" value="66.7%" note="Season performance" />
       </div>
 
       <div className="content-grid">
@@ -106,7 +87,7 @@ function Dashboard({ filteredPlayers, choose }) {
               <h3>Upcoming Match</h3>
               <p>Your next cricket challenge</p>
             </div>
-            <CalendarDays size={21} />
+            <CalendarDays />
           </div>
 
           <div className="match-highlight">
@@ -129,7 +110,7 @@ function Dashboard({ filteredPlayers, choose }) {
               <h3>Season Performance</h3>
               <p>Your team's statistics</p>
             </div>
-            <TrendingUp size={21} />
+            <TrendingUp />
           </div>
           <div className="performance-list">
             <div><span>Matches played</span><strong>12</strong></div>
@@ -153,16 +134,7 @@ function Dashboard({ filteredPlayers, choose }) {
 
         <div className="player-grid">
           {filteredPlayers.map(player => (
-            <div className="player-card" key={player.id}>
-              <div className="player-number">{player.number}</div>
-              <h4>{player.name}</h4>
-              <span className="player-role">{player.role}</span>
-              <div className="player-stats">
-                <div><strong>{player.runs}</strong><small>Runs</small></div>
-                <div><strong>{player.wickets}</strong><small>Wickets</small></div>
-                <div><strong>{player.avg}</strong><small>Average</small></div>
-              </div>
-            </div>
+            <PlayerCard key={player.id} player={player} />
           ))}
           {filteredPlayers.length === 0 && <p>No players found.</p>}
         </div>
@@ -176,22 +148,16 @@ function SectionPage({ active, filteredPlayers }) {
     return (
       <div className="page-content">
         <div className="welcome-row">
-          <div><h2>Team Squad</h2><p>Manage your cricket players.</p></div>
+          <div><h2>Team Squad</h2><p>Meet your cricket players.</p></div>
         </div>
         <section className="panel">
-          <h3>Players</h3>
+          <div className="panel-heading">
+            <h3>All Players</h3>
+            <Users />
+          </div>
           <div className="player-grid">
             {filteredPlayers.map(player => (
-              <div className="player-card" key={player.id}>
-                <div className="player-number">{player.number}</div>
-                <h4>{player.name}</h4>
-                <span className="player-role">{player.role}</span>
-                <div className="player-stats">
-                  <div><strong>{player.runs}</strong><small>Runs</small></div>
-                  <div><strong>{player.wickets}</strong><small>Wickets</small></div>
-                  <div><strong>{player.avg}</strong><small>Average</small></div>
-                </div>
-              </div>
+              <PlayerCard key={player.id} player={player} />
             ))}
             {filteredPlayers.length === 0 && <p>No players found.</p>}
           </div>
@@ -211,9 +177,9 @@ function SectionPage({ active, filteredPlayers }) {
             <div className="match-row" key={match.id}>
               <div>
                 <h3>CrickZone vs {match.opponent}</h3>
-                <p><CalendarDays size={14} /> {match.date}</p>
-                <p><MapPin size={14} /> {match.venue}</p>
-                <p><Clock3 size={14} /> {match.time}</p>
+                <p><CalendarDays size={15} /> {match.date}</p>
+                <p><MapPin size={15} /> {match.venue}</p>
+                <p><Clock3 size={15} /> {match.time}</p>
               </div>
               <span className={`status ${match.status === 'Upcoming' ? 'upcoming' : 'completed'}`}>
                 {match.status}
@@ -254,11 +220,11 @@ function SectionPage({ active, filteredPlayers }) {
           <div><h2>Team Expenses</h2><p>Track shared team spending.</p></div>
         </div>
         <section className="panel">
-          <h3>Expense Summary</h3>
+          <div className="panel-heading"><h3>Expense Summary</h3><Wallet /></div>
           <div className="expense-summary">
             <span>Total expenses</span>
             <h2>₹0.00</h2>
-            <p>No expenses have been added to this demo screen.</p>
+            <p>No expenses added yet.</p>
           </div>
         </section>
       </div>
@@ -269,18 +235,26 @@ function SectionPage({ active, filteredPlayers }) {
     return (
       <div className="page-content">
         <div className="welcome-row">
-          <div><h2>Team Community</h2><p>Stay connected with your teammates.</p></div>
+          <div><h2>Community</h2><p>Stay connected with your teammates.</p></div>
         </div>
         <section className="panel">
-          <h3>Team Updates</h3>
+          <div className="panel-heading"><h3>Team Updates</h3><MessageCircle /></div>
           <p>Welcome to the CrickZone community!</p>
-          <p>Use this space for team announcements and match updates.</p>
+          <p>Stay connected and share team announcements.</p>
         </section>
       </div>
     )
   }
 
-  return <div className="page-content"><h2>{active}</h2></div>
+  return (
+    <div className="page-content">
+      <h2>Settings</h2>
+      <section className="panel">
+        <h3>Account Settings</h3>
+        <p>Your account is managed through Supabase authentication.</p>
+      </section>
+    </div>
+  )
 }
 
 export default function App() {
@@ -299,7 +273,7 @@ export default function App() {
 
       if (!mounted) return
 
-      if (error) console.error('Session error:', error.message)
+      if (error) console.error(error.message)
 
       setSession(data?.session ?? null)
       setAuthLoading(false)
@@ -321,11 +295,6 @@ export default function App() {
     }
   }, [])
 
-  const handleLogout = async () => {
-    const { error } = await supabase.auth.signOut()
-    if (error) window.alert(error.message)
-  }
-
   const filteredPlayers = useMemo(() => {
     return players.filter(player =>
       player.name.toLowerCase().includes(query.toLowerCase())
@@ -337,19 +306,25 @@ export default function App() {
     setMobileOpen(false)
   }
 
+  async function handleLogout() {
+    const { error } = await supabase.auth.signOut()
+    if (error) window.alert(error.message)
+  }
+
   if (authLoading) {
     return <div className="auth-loading">Loading CrickZone...</div>
   }
 
-  if (!session) {
-    return <Auth />
-  }
+  if (!session) return <Auth />
 
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
         <div className="brand">
-          <div className="brand-mark"><span>CZ</span><small>CRIC</small></div>
+          <div className="brand-mark">
+            <span>CZ</span>
+            <small>CRIC</small>
+          </div>
           <div>
             <strong>CRICKZONE</strong>
             <b>PLAYING XI</b>
@@ -362,7 +337,10 @@ export default function App() {
 
         <div className="team-switch">
           <div className="team-avatar">🏏</div>
-          <div><strong>CrickZone</strong><small>Season 2026 · Hyderabad</small></div>
+          <div>
+            <strong>CrickZone</strong>
+            <small>Season 2026 · Hyderabad</small>
+          </div>
           <ChevronRight size={16} />
         </div>
 
@@ -408,7 +386,11 @@ export default function App() {
       </aside>
 
       {mobileOpen && (
-        <button className="scrim" onClick={() => setMobileOpen(false)} />
+        <button
+          className="scrim"
+          onClick={() => setMobileOpen(false)}
+          aria-label="Close menu"
+        />
       )}
 
       <main className="main-area">
