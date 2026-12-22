@@ -34,6 +34,60 @@ function App() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [showNotifications, setShowNotifications] = useState(false)
+
+  // Authentication state
+  const [session, setSession] = useState(null)
+  const [authLoading, setAuthLoading] = useState(true)
+
+  // Check existing login and listen for login/logout changes
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (error) console.error('Session error:', error)
+      setSession(data?.session ?? null)
+      setAuthLoading(false)
+    })
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      setSession(newSession)
+      setAuthLoading(false)
+    })
+
+    return () => subscription.unsubscribe()
+  }, [])
+
+  // Logout
+  const handleLogout = async () => {
+    const { error } = await supabase.auth.signOut()
+
+    if (error) {
+      window.alert(error.message)
+    }
+  }
+
+  const filteredPlayers = useMemo(
+    () => players.filter(p =>
+      p.name.toLowerCase().includes(query.toLowerCase())
+    ),
+    [query]
+  )
+
+  const pageTitle = active === 'Overview' ? 'Team Overview' : active
+  const choose = (label) => {
+    setActive(label)
+    setMobileOpen(false)
+  }
+
+  if (authLoading) {
+    return <div className="auth-loading">Loading CrickZone...</div>
+  }
+
+  if (!session) {
+    return <Auth />
+  }
+  const [query, setQuery] = useState('')
+  const [showNotifications, setShowNotifications] = useState(false)
   const filteredPlayers = useMemo(() => players.filter(p => p.name.toLowerCase().includes(query.toLowerCase())), [query])
   const pageTitle = active === 'Overview' ? 'Team Overview' : active
   const choose = (label) => { setActive(label); setMobileOpen(false) }
