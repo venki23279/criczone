@@ -1,23 +1,24 @@
 
 import React, { useState } from 'react'
 import { supabase } from './supabase'
+import { Trophy } from 'lucide-react'
 
 export default function Auth() {
-  const [isSignup, setIsSignup] = useState(false)
+  const [signup, setSignup] = useState(false)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
 
-  const handleSubmit = async (e) => {
+  async function handleSubmit(e) {
     e.preventDefault()
     setLoading(true)
     setMessage('')
 
     try {
-      if (isSignup) {
-        const { error } = await supabase.auth.signUp({
+      if (signup) {
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
@@ -27,7 +28,11 @@ export default function Auth() {
 
         if (error) throw error
 
-        setMessage('Account created. Check your email if confirmation is enabled.')
+        if (data.session) {
+          setMessage('Account created successfully!')
+        } else {
+          setMessage('Account created. Please verify your email.')
+        }
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email,
@@ -44,58 +49,83 @@ export default function Auth() {
   }
 
   return (
-    <div className="auth-loading">
-      <form className="auth-form" onSubmit={handleSubmit}>
-        <h1>🏏 CrickZone</h1>
-        <h2>{isSignup ? 'Create Account' : 'Welcome Back'}</h2>
-        <p>Manage your cricket team in one place.</p>
+    <div className="auth-page">
+      <form className="auth-card" onSubmit={handleSubmit}>
+        <div className="auth-logo">
+          <Trophy size={30} />
+        </div>
 
-        {isSignup && (
-          <input
-            type="text"
-            placeholder="Full name"
-            value={name}
-            onChange={e => setName(e.target.value)}
-            required
-          />
+        <div className="auth-brand">CRICKZONE</div>
+
+        <h1>{signup ? 'Create your account' : 'Welcome back!'}</h1>
+
+        <p className="auth-subtitle">
+          {signup
+            ? 'Join your team and play together.'
+            : 'Sign in to manage your cricket team.'}
+        </p>
+
+        {signup && (
+          <div className="auth-field">
+            <label>Full Name</label>
+            <input
+              value={name}
+              onChange={e => setName(e.target.value)}
+              placeholder="Enter your name"
+              required
+            />
+          </div>
         )}
 
-        <input
-          type="email"
-          placeholder="Email address"
-          value={email}
-          onChange={e => setEmail(e.target.value)}
-          required
-        />
+        <div className="auth-field">
+          <label>Email Address</label>
+          <input
+            type="email"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            placeholder="Enter your email"
+            required
+          />
+        </div>
 
-        <input
-          type="password"
-          placeholder="Password (minimum 6 characters)"
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-          minLength={6}
-          required
-        />
+        <div className="auth-field">
+          <label>Password</label>
+          <input
+            type="password"
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            placeholder="Enter your password"
+            minLength={6}
+            required
+          />
+        </div>
 
-        <button type="submit" disabled={loading}>
-          {loading ? 'Please wait...' : isSignup ? 'Sign Up' : 'Login'}
+        <button className="auth-submit" disabled={loading}>
+          {loading
+            ? 'Please wait...'
+            : signup
+              ? 'Create Account'
+              : 'Sign In'}
         </button>
 
-        {message && <p>{message}</p>}
+        {message && <div className="auth-message">{message}</div>}
 
-        <p>
-          {isSignup ? 'Already have an account?' : "Don't have an account?"}
-          {' '}
+        <div className="auth-switch">
+          {signup ? 'Already have an account?' : "Don't have an account?"}
           <button
             type="button"
             onClick={() => {
-              setIsSignup(!isSignup)
+              setSignup(!signup)
               setMessage('')
             }}
           >
-            {isSignup ? 'Login' : 'Sign Up'}
+            {signup ? 'Sign In' : 'Sign Up'}
           </button>
-        </p>
+        </div>
+
+        <div className="auth-footer">
+          PLAY HARD. WIN TOGETHER.
+        </div>
       </form>
     </div>
   )
