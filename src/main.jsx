@@ -1,11 +1,14 @@
 
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import App from './app.jsx'
-import './style.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
+  <div style={{
+    color: '#111',
+    background: '#fff',
+    padding: '30px',
+    fontSize: '24px'
+  }}>
+    CrickZone React test is working!
+  </div>
 )
