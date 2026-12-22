@@ -50,7 +50,18 @@ function App() {
       <div className="sidebar-bottom">
         <div className="season-card"><div className="season-icon"><Trophy size={17}/></div><div><strong>Season 2026</strong><small>Make this one count.</small></div></div>
         <button className="nav-link"><Settings size={18}/>Settings</button>
-        <div className="profile-mini"><div className="profile-avatar">VP</div><div><strong>Team Admin</strong><small>Captain · Admin</small></div><LogOut size={16}/></div>
+        
+       <button className="profile-mini" onClick={handleLogout}>
+        <div className="profile-avatar">
+         {(session.user.email || 'U').charAt(0).toUpperCase()}
+  </div>
+  <div>
+    <strong>{session.user.email}</strong>
+    <small>Logged in</small>
+  </div>
+  <LogOut size={16}/>
+</button>
+
       </div>
     </aside>
     {mobileOpen && <button className="scrim" onClick={() => setMobileOpen(false)} aria-label="Close menu"/>}
