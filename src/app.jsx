@@ -1,7 +1,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
-import Auth from './Auth'
+import Auth from './auth'
 import {
   LayoutDashboard,
   Users,
