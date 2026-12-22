@@ -1,4 +1,6 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { supabase } from './supabase'
+import Auth from './Auth'
 import { createRoot } from 'react-dom/client'
 import {
   LayoutDashboard, Users, CalendarDays, Trophy, Wallet, MessageCircle,
