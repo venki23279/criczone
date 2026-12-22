@@ -1,10 +1,10 @@
 
 import React, { useState } from 'react'
 import { supabase } from './supabase'
-import { Trophy } from 'lucide-react'
+import { Trophy, Mail, Lock, User, Loader2 } from 'lucide-react'
 
 export default function Auth() {
-  const [signup, setSignup] = useState(false)
+  const [isSignup, setIsSignup] = useState(false)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -12,22 +12,38 @@ export default function Auth() {
   const [message, setMessage] = useState('')
   const [messageType, setMessageType] = useState('')
 
-  async function handleSubmit(e) {
+  const showMessage = (text, type = 'error') => {
+    setMessage(text)
+    setMessageType(type)
+  }
+
+  const handleSubmit = async (e) => {
     e.preventDefault()
 
-    setLoading(true)
     setMessage('')
-    setMessageType('')
+
+    const cleanEmail = email.trim()
+    const cleanName = name.trim()
+
+    if (!cleanEmail || !password) {
+      showMessage('Please enter your email and password.')
+      return
+    }
+
+    if (isSignup && !cleanName) {
+      showMessage('Please enter your full name.')
+      return
+    }
+
+    if (password.length < 6) {
+      showMessage('Password must contain at least 6 characters.')
+      return
+    }
+
+    setLoading(true)
 
     try {
-      const cleanEmail = email.trim()
-      const cleanName = name.trim()
-
-      if (signup) {
-        if (!cleanName) {
-          throw new Error('Please enter your full name.')
-        }
-
+      if (isSignup) {
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
@@ -43,141 +59,147 @@ export default function Auth() {
         if (error) throw error
 
         if (data.session) {
-          setMessage('Account created successfully!')
+          showMessage('Account created successfully!', 'success')
         } else {
-          setMessage(
-            'Account created! Please check your email and verify your account.'
+          showMessage(
+            'Account created! Please check your email and click the verification link. After verification, return to CrickZone and log in.',
+            'success'
           )
         }
-
-        setMessageType('success')
       } else {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: cleanEmail,
-          password
-        })
+        const { error } =
+          await supabase.auth.signInWithPassword({
+            email: cleanEmail,
+            password
+          })
 
         if (error) throw error
+
+        // The App component listens for the auth state change
+        // and displays the dashboard after successful login.
       }
     } catch (error) {
-      setMessage(error.message || 'Something went wrong. Please try again.')
-      setMessageType('error')
+      showMessage(error.message || 'Something went wrong.')
     } finally {
       setLoading(false)
     }
   }
 
-  function switchMode() {
-    setSignup(!signup)
-    setMessage('')
-    setMessageType('')
-    setName('')
-    setPassword('')
-  }
-
   return (
     <div className="auth-page">
-      <form className="auth-card" onSubmit={handleSubmit}>
+      <div className="auth-card">
 
         <div className="auth-logo">
           <Trophy size={30} />
         </div>
 
-        <div className="auth-brand">
-          CRICKZONE
-        </div>
-
-        <h1>
-          {signup ? 'Create your account' : 'Welcome back!'}
-        </h1>
+        <h1 className="auth-brand">CRICKZONE</h1>
 
         <p className="auth-subtitle">
-          {signup
-            ? 'Join your team and play together.'
-            : 'Sign in to manage your cricket team.'}
+          {isSignup
+            ? 'Create your cricket community account'
+            : 'Welcome back to your cricket community'}
         </p>
 
-        {signup && (
+        <form onSubmit={handleSubmit}>
+
+          {isSignup && (
+            <div className="auth-field">
+              <label>Full Name</label>
+              <div className="auth-input-wrap">
+                <User size={18} />
+                <input
+                  type="text"
+                  placeholder="Enter your full name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  autoComplete="name"
+                  required
+                />
+              </div>
+            </div>
+          )}
+
           <div className="auth-field">
-            <label>Full Name</label>
-            <input
-              type="text"
-              value={name}
-              onChange={e => setName(e.target.value)}
-              placeholder="Enter your name"
-              autoComplete="name"
-              required
-            />
+            <label>Email Address</label>
+            <div className="auth-input-wrap">
+              <Mail size={18} />
+              <input
+                type="email"
+                placeholder="Enter your email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                required
+              />
+            </div>
           </div>
-        )}
 
-        <div className="auth-field">
-          <label>Email Address</label>
-          <input
-            type="email"
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            placeholder="Enter your email"
-            autoComplete="email"
-            required
-          />
-        </div>
+          <div className="auth-field">
+            <label>Password</label>
+            <div className="auth-input-wrap">
+              <Lock size={18} />
+              <input
+                type="password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete={
+                  isSignup ? 'new-password' : 'current-password'
+                }
+                minLength={6}
+                required
+              />
+            </div>
+          </div>
 
-        <div className="auth-field">
-          <label>Password</label>
-          <input
-            type="password"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            placeholder="Enter your password"
-            autoComplete={signup ? 'new-password' : 'current-password'}
-            minLength={6}
-            required
-          />
-        </div>
+          {message && (
+            <div
+              className={`auth-message ${messageType}`}
+              role="alert"
+            >
+              {message}
+            </div>
+          )}
 
-        <button
-          type="submit"
-          className="auth-submit"
-          disabled={loading}
-        >
-          {loading
-            ? 'Please wait...'
-            : signup
-              ? 'Create Account'
-              : 'Sign In'}
-        </button>
-
-        {message && (
-          <div
-            className="auth-message"
-            role="alert"
-            style={{
-              color: messageType === 'error' ? '#ff6b6b' : '#36c98f'
-            }}
+          <button
+            type="submit"
+            className="auth-submit"
+            disabled={loading}
           >
-            {message}
-          </div>
-        )}
+            {loading ? (
+              <>
+                <Loader2 size={18} className="spin" />
+                Please wait...
+              </>
+            ) : (
+              isSignup ? 'Create Account' : 'Login'
+            )}
+          </button>
+
+        </form>
 
         <div className="auth-switch">
-          {signup
+          {isSignup
             ? 'Already have an account?'
             : "Don't have an account?"}
 
           <button
             type="button"
-            onClick={switchMode}
+            onClick={() => {
+              setIsSignup(!isSignup)
+              setMessage('')
+            }}
           >
-            {signup ? 'Sign In' : 'Sign Up'}
+            {isSignup ? 'Login' : 'Sign Up'}
           </button>
         </div>
 
-        <div className="auth-footer">
-          PLAY HARD. WIN TOGETHER.
-        </div>
+        <p className="auth-footer">
+          CRICKZONE • PLAY TOGETHER
+        </p>
 
-      </form>
+      </div>
     </div>
   )
 }
