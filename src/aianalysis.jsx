@@ -8,7 +8,7 @@ import {
   getTeamInsights,
   getBestPlayingXI,
   getBattingOrder,
-} from "./aiEngine";
+} from "./aiengine";
 
 const styles = {
   page: {
