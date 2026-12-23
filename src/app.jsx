@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import Auth from './auth'
+import LiveScoring from './livescore'
 import {
   LayoutDashboard, Users, CalendarDays, Trophy, Wallet,
   MessageCircle, Bell, Search, Menu, X, MapPin, Clock3,
@@ -54,6 +55,7 @@ function Dashboard({ session }) {
   const [selectedTeam, setSelectedTeam] = useState('')
   const [players, setPlayers] = useState([])
   const [matches, setMatches] = useState([])
+  const [scoringMatch, setScoringMatch] = useState(null)
   const [expenses, setExpenses] = useState([])
   const [posts, setPosts] = useState([])
   const [loading, setLoading] = useState(true)
@@ -791,96 +793,122 @@ function Dashboard({ session }) {
     }
 
     if (activePage === 'Matches') {
-      return (
-        <>
-          {isAdmin && (
-            <article className="panel">
-              <div className="panel-heading">
-                <h2>Create Match</h2>
-                <Plus />
-              </div>
+  if (scoringMatch) {
+    return (
+      <LiveScoring
+        match={scoringMatch}
+        team={currentTeam}
+        players={players}
+        isAdmin={isAdmin}
+        onBack={() => setScoringMatch(null)}
+      />
+    )
+  }
 
-              <form onSubmit={createMatch} className="app-form form-grid">
-                <Field label="Opponent">
-                  <input name="opponent_name" placeholder="Opponent team" required />
-                </Field>
+  return (
+    <>
+      {isAdmin && (
+        <article className="panel">
+          <div className="panel-heading">
+            <h2>Create Match</h2>
+            <Plus />
+          </div>
 
-                <Field label="Date and time">
-                  <input name="match_date" type="datetime-local" required />
-                </Field>
+          <form onSubmit={createMatch} className="app-form form-grid">
+            <Field label="Opponent">
+              <input name="opponent_name" placeholder="Opponent team" required />
+            </Field>
 
-                <Field label="Venue">
-                  <input name="venue" placeholder="Ground / stadium" />
-                </Field>
+            <Field label="Date and time">
+              <input name="match_date" type="datetime-local" required />
+            </Field>
 
-                <Field label="Format">
-                  <select name="match_format">
-                    <option value="T20">T20</option>
-                    <option value="ODI">ODI</option>
-                    <option value="Test">Test</option>
-                    <option value="T10">T10</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </Field>
+            <Field label="Venue">
+              <input name="venue" placeholder="Ground / stadium" />
+            </Field>
 
-                <div className="form-action">
-                  <AppButton type="submit" disabled={saving}>
-                    <Plus size={17} /> Create Match
-                  </AppButton>
-                </div>
-              </form>
-            </article>
-          )}
+            <Field label="Format">
+              <select name="match_format">
+                <option value="T20">T20</option>
+                <option value="ODI">ODI</option>
+                <option value="Test">Test</option>
+                <option value="T10">T10</option>
+                <option value="Other">Other</option>
+              </select>
+            </Field>
 
-          <article className="panel">
-            <div className="panel-heading">
-              <h2>Team Matches</h2>
-              <CalendarDays />
+            <div className="form-action">
+              <AppButton type="submit" disabled={saving}>
+                <Plus size={17} /> Create Match
+              </AppButton>
+            </div>
+          </form>
+        </article>
+      )}
+
+      <article className="panel">
+        <div className="panel-heading">
+          <h2>Team Matches</h2>
+          <CalendarDays />
+        </div>
+
+        {matches.map(match => (
+          <div className="match-card" key={match.id}>
+            <div className="match-date">
+              <strong>
+                {new Date(match.match_date).toLocaleDateString('en-IN', {
+                  day: '2-digit'
+                })}
+              </strong>
+              <span>
+                {new Date(match.match_date).toLocaleDateString('en-IN', {
+                  month: 'short'
+                })}
+              </span>
             </div>
 
-            {matches.map(match => (
-              <div className="match-card" key={match.id}>
-                <div className="match-date">
-                  <strong>
-                    {new Date(match.match_date).toLocaleDateString('en-IN', { day: '2-digit' })}
-                  </strong>
-                  <span>
-                    {new Date(match.match_date).toLocaleDateString('en-IN', { month: 'short' })}
-                  </span>
-                </div>
+            <div className="match-details">
+              <strong>
+                {currentTeam?.team_name || 'My Team'} vs {match.opponent_name}
+              </strong>
+              <p>
+                <MapPin size={14} /> {match.venue || 'Venue not specified'}
+              </p>
+              <small>{match.match_format} · {match.status}</small>
+            </div>
 
-                <div className="match-details">
-                  <strong>
-                    {currentTeam?.team_name || 'My Team'} vs {match.opponent_name}
-                  </strong>
-                  <p><MapPin size={14} /> {match.venue || 'Venue not specified'}</p>
-                  <small>{match.match_format} · {match.status}</small>
-                </div>
+            <div className="match-result">
+              {match.status === 'completed'
+                ? `${match.team_score ?? 0} - ${match.opponent_score ?? 0}`
+                : 'Scheduled'}
+            </div>
 
-                <div className="match-result">
-                  {match.status === 'completed'
-                    ? `${match.team_score ?? 0} - ${match.opponent_score ?? 0}`
-                    : 'Scheduled'}
-                </div>
+            <AppButton
+              onClick={() => setScoringMatch(match)}
+              variant="text-button"
+            >
+              Live Score
+            </AppButton>
 
-                {isAdmin && (
-                  <button
-                    className="icon-button danger"
-                    onClick={() => deleteMatch(match.id)}
-                  >
-                    <Trash2 size={17} />
-                  </button>
-                )}
-              </div>
-            ))}
-
-            {!matches.length && (
-              <Empty>No matches scheduled yet.</Empty>
+            {isAdmin && (
+              <button
+                className="icon-button danger"
+                onClick={() => deleteMatch(match.id)}
+                aria-label="Delete match"
+              >
+                <Trash2 size={17} />
+              </button>
             )}
-          </article>
-        </>
-      )
-    }
+          </div>
+        ))}
+
+        {!matches.length && (
+          <Empty>No matches scheduled yet.</Empty>
+        )}
+      </article>
+    </>
+  )
+}
 
     if (activePage === 'Wallet') {
       return (
