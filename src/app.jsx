@@ -6,7 +6,7 @@ import {
   LayoutDashboard, Users, CalendarDays, Trophy, Wallet,
   MessageCircle, Bell, Search, Menu, X, MapPin, Clock3,
   TrendingUp, Activity, Settings, LogOut, Plus, Award,
-  Trash2, RefreshCw, ChevronDown
+  Trash2, RefreshCw, ChevronDown, UserRound
 } from 'lucide-react'
 
 const navigation = [
@@ -16,6 +16,7 @@ const navigation = [
   { name: 'Matches', icon: CalendarDays },
   { name: 'Wallet', icon: Wallet },
   { name: 'Messages', icon: MessageCircle },
+  { name: 'Profile', icon: UserRound },
   { name: 'Settings', icon: Settings }
 ]
 
@@ -196,7 +197,44 @@ function Dashboard({ session }) {
     await supabase.auth.signOut()
   }
 
-  // FIXED: Save the form element before awaiting Supabase.
+  // Save profile details
+  async function saveProfile(e) {
+    e.preventDefault()
+
+    const formElement = e.currentTarget
+    const form = new FormData(formElement)
+
+    const fullName = form.get('full_name')?.trim()
+    const phone = form.get('phone')?.trim()
+
+    if (!fullName) {
+      return notify('Please enter your full name.', true)
+    }
+
+    setSaving(true)
+
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({
+          full_name: fullName,
+          phone: phone || null
+        })
+        .eq('id', userId)
+        .select('full_name, phone, email')
+        .single()
+
+      if (error) throw error
+
+      setProfile(data)
+      notify('Profile updated successfully.')
+    } catch (err) {
+      notify(err.message || 'Unable to update profile.', true)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function createTeam(e) {
     e.preventDefault()
 
@@ -222,7 +260,6 @@ function Dashboard({ session }) {
       if (error) throw error
 
       formElement.reset()
-
       notify('Team created successfully! You are the team captain.')
 
       await loadData()
@@ -237,7 +274,6 @@ function Dashboard({ session }) {
     }
   }
 
-  // FIXED: Capture form element before asynchronous operations.
   async function addPlayer(e) {
     e.preventDefault()
 
@@ -304,7 +340,6 @@ function Dashboard({ session }) {
     }
   }
 
-  // FIXED: Capture form element before asynchronous operations.
   async function createMatch(e) {
     e.preventDefault()
 
@@ -370,7 +405,6 @@ function Dashboard({ session }) {
     }
   }
 
-  // FIXED: Capture form element before asynchronous operations.
   async function addExpense(e) {
     e.preventDefault()
 
@@ -435,7 +469,6 @@ function Dashboard({ session }) {
     }
   }
 
-  // FIXED: Capture form element before asynchronous operations.
   async function addPost(e) {
     e.preventDefault()
 
@@ -1005,6 +1038,66 @@ function Dashboard({ session }) {
       )
     }
 
+    // NEW PROFILE PAGE
+    if (activePage === 'Profile') {
+      return (
+        <section className="page-grid">
+          <article className="panel">
+            <div className="panel-heading">
+              <h2>My Profile</h2>
+              <UserRound />
+            </div>
+
+            <div className="profile-summary">
+              <div className="large-avatar">
+                {(profile?.full_name || session.user.email || 'C')
+                  .charAt(0).toUpperCase()}
+              </div>
+
+              <div>
+                <h2>{profile?.full_name || 'CrickZone User'}</h2>
+                <p>{session.user.email}</p>
+              </div>
+            </div>
+
+            <form onSubmit={saveProfile} className="app-form">
+              <Field label="Full Name">
+                <input
+                  key={profile?.full_name || 'empty-name'}
+                  name="full_name"
+                  defaultValue={profile?.full_name || ''}
+                  placeholder="Enter your full name"
+                  required
+                />
+              </Field>
+
+              <Field label="Email Address">
+                <input
+                  type="email"
+                  value={session.user.email || ''}
+                  disabled
+                />
+              </Field>
+
+              <Field label="Phone Number">
+                <input
+                  key={profile?.phone || 'empty-phone'}
+                  name="phone"
+                  type="tel"
+                  defaultValue={profile?.phone || ''}
+                  placeholder="Enter your phone number"
+                />
+              </Field>
+
+              <AppButton type="submit" disabled={saving}>
+                {saving ? 'Saving...' : 'Save Profile'}
+              </AppButton>
+            </form>
+          </article>
+        </section>
+      )
+    }
+
     if (activePage === 'Settings') {
       return (
         <article className="panel">
@@ -1155,9 +1248,13 @@ function Dashboard({ session }) {
               <RefreshCw size={18} />
             </button>
 
-            <div className="avatar">
+            <button
+              className="avatar"
+              onClick={() => setActivePage('Profile')}
+              title="Open profile"
+            >
               {(profile?.full_name || 'C').charAt(0).toUpperCase()}
-            </div>
+            </button>
           </div>
         </header>
 
