@@ -58,6 +58,9 @@ function Dashboard({ session }) {
   const [scoringMatch, setScoringMatch] = useState(null)
   const [expenses, setExpenses] = useState([])
   const [posts, setPosts] = useState([])
+  const [availability, setAvailability] = useState([])
+  const [myPlayer, setMyPlayer] = useState(null)
+  const [availabilitySaving, setAvailabilitySaving] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
@@ -82,6 +85,8 @@ function Dashboard({ session }) {
       setMatches([])
       setExpenses([])
       setPosts([])
+      setAvailability([])
+      setMyPlayer(null)
       return
     }
 
@@ -107,10 +112,35 @@ function Dashboard({ session }) {
       if (result.error) throw result.error
     }
 
-    setPlayers(results[0].data || [])
-    setMatches(results[1].data || [])
+    const playerData = results[0].data || []
+    const matchData = results[1].data || []
+    const matchIds = matchData.map(match => match.id)
+
+    setPlayers(playerData)
+    setMatches(matchData)
     setExpenses(results[2].data || [])
     setPosts(results[3].data || [])
+
+    // Find the player profile linked to the logged-in account.
+    const linkedPlayer = playerData.find(
+      player => player.user_id === userId
+    )
+
+    setMyPlayer(linkedPlayer || null)
+
+    // Load availability responses for this team's matches.
+    if (matchIds.length > 0) {
+      const { data, error } = await supabase
+        .from('match_availability')
+        .select('*')
+        .in('match_id', matchIds)
+
+      if (error) throw error
+
+      setAvailability(data || [])
+    } else {
+      setAvailability([])
+    }
   }
 
   const loadData = useCallback(async () => {
@@ -144,6 +174,8 @@ function Dashboard({ session }) {
         setMatches([])
         setExpenses([])
         setPosts([])
+        setAvailability([])
+        setMyPlayer(null)
         return
       }
 
@@ -386,6 +418,87 @@ function Dashboard({ session }) {
       notify(err.message || 'Unable to create match.', true)
     } finally {
       setSaving(false)
+    }
+  }
+
+  // Get all availability responses for a particular match.
+  function getMatchAvailability(matchId) {
+    return availability.filter(item => item.match_id === matchId)
+  }
+
+  // Get the logged-in player's response for a particular match.
+  function getMyAvailability(matchId) {
+    if (!myPlayer) return null
+
+    return availability.find(
+      item =>
+        item.match_id === matchId &&
+        item.player_id === myPlayer.id
+    )
+  }
+
+  // Save or update the logged-in player's availability.
+  async function respondToAvailability(matchId, status) {
+    if (!myPlayer) {
+      return notify(
+        'Your account is not linked to a player profile in this team. Please contact your team captain.',
+        true
+      )
+    }
+
+    if (!['available', 'unavailable', 'maybe'].includes(status)) {
+      return notify('Invalid availability response.', true)
+    }
+
+    setAvailabilitySaving(matchId)
+
+    try {
+      const { data, error } = await supabase
+        .from('match_availability')
+        .upsert({
+          match_id: matchId,
+          player_id: myPlayer.id,
+          status,
+          responded_by: userId,
+          updated_at: new Date().toISOString()
+        }, {
+          onConflict: 'match_id,player_id'
+        })
+        .select()
+        .single()
+
+      if (error) throw error
+
+      setAvailability(previous => {
+        const existing = previous.find(
+          item =>
+            item.match_id === matchId &&
+            item.player_id === myPlayer.id
+        )
+
+        if (existing) {
+          return previous.map(item =>
+            item.id === existing.id ? data : item
+          )
+        }
+
+        return [...previous, data]
+      })
+
+      notify(
+        status === 'available'
+          ? 'You marked yourself as available.'
+          : status === 'unavailable'
+            ? 'You marked yourself as unavailable.'
+            : 'You selected Maybe.'
+      )
+    } catch (err) {
+      notify(
+        err.message || 'Unable to save your availability.',
+        true
+      )
+    } finally {
+      setAvailabilitySaving('')
     }
   }
 
@@ -793,122 +906,260 @@ function Dashboard({ session }) {
     }
 
     if (activePage === 'Matches') {
-  if (scoringMatch) {
-    return (
-      <LiveScoring
-        match={scoringMatch}
-        team={currentTeam}
-        players={players}
-        isAdmin={isAdmin}
-        onBack={() => setScoringMatch(null)}
-      />
-    )
-  }
+      if (scoringMatch) {
+        return (
+          <LiveScoring
+            match={scoringMatch}
+            team={currentTeam}
+            players={players}
+            isAdmin={isAdmin}
+            onBack={() => setScoringMatch(null)}
+          />
+        )
+      }
 
-  return (
-    <>
-      {isAdmin && (
-        <article className="panel">
-          <div className="panel-heading">
-            <h2>Create Match</h2>
-            <Plus />
-          </div>
+      return (
+        <>
+          {isAdmin && (
+            <article className="panel">
+              <div className="panel-heading">
+                <h2>Create Match</h2>
+                <Plus />
+              </div>
 
-          <form onSubmit={createMatch} className="app-form form-grid">
-            <Field label="Opponent">
-              <input name="opponent_name" placeholder="Opponent team" required />
-            </Field>
+              <form onSubmit={createMatch} className="app-form form-grid">
+                <Field label="Opponent">
+                  <input name="opponent_name" placeholder="Opponent team" required />
+                </Field>
 
-            <Field label="Date and time">
-              <input name="match_date" type="datetime-local" required />
-            </Field>
+                <Field label="Date and time">
+                  <input name="match_date" type="datetime-local" required />
+                </Field>
 
-            <Field label="Venue">
-              <input name="venue" placeholder="Ground / stadium" />
-            </Field>
+                <Field label="Venue">
+                  <input name="venue" placeholder="Ground / stadium" />
+                </Field>
 
-            <Field label="Format">
-              <select name="match_format">
-                <option value="T20">T20</option>
-                <option value="ODI">ODI</option>
-                <option value="Test">Test</option>
-                <option value="T10">T10</option>
-                <option value="Other">Other</option>
-              </select>
-            </Field>
+                <Field label="Format">
+                  <select name="match_format">
+                    <option value="T20">T20</option>
+                    <option value="ODI">ODI</option>
+                    <option value="Test">Test</option>
+                    <option value="T10">T10</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </Field>
 
-            <div className="form-action">
-              <AppButton type="submit" disabled={saving}>
-                <Plus size={17} /> Create Match
-              </AppButton>
-            </div>
-          </form>
-        </article>
-      )}
+                <div className="form-action">
+                  <AppButton type="submit" disabled={saving}>
+                    <Plus size={17} /> Create Match
+                  </AppButton>
+                </div>
+              </form>
+            </article>
+          )}
 
-      <article className="panel">
-        <div className="panel-heading">
-          <h2>Team Matches</h2>
-          <CalendarDays />
-        </div>
-
-        {matches.map(match => (
-          <div className="match-card" key={match.id}>
-            <div className="match-date">
-              <strong>
-                {new Date(match.match_date).toLocaleDateString('en-IN', {
-                  day: '2-digit'
-                })}
-              </strong>
-              <span>
-                {new Date(match.match_date).toLocaleDateString('en-IN', {
-                  month: 'short'
-                })}
-              </span>
+          <article className="panel">
+            <div className="panel-heading">
+              <h2>Team Matches</h2>
+              <CalendarDays />
             </div>
 
-            <div className="match-details">
-              <strong>
-                {currentTeam?.team_name || 'My Team'} vs {match.opponent_name}
-              </strong>
-              <p>
-                <MapPin size={14} /> {match.venue || 'Venue not specified'}
-              </p>
-              <small>{match.match_format} · {match.status}</small>
-            </div>
+            {matches.map(match => {
+              const matchResponses = getMatchAvailability(match.id)
+              const availableCount = matchResponses.filter(
+                item => item.status === 'available'
+              ).length
+              const unavailableCount = matchResponses.filter(
+                item => item.status === 'unavailable'
+              ).length
+              const maybeCount = matchResponses.filter(
+                item => item.status === 'maybe'
+              ).length
+              const myResponse = getMyAvailability(match.id)
 
-            <div className="match-result">
-              {match.status === 'completed'
-                ? `${match.team_score ?? 0} - ${match.opponent_score ?? 0}`
-                : 'Scheduled'}
-            </div>
+              return (
+                <div className="match-card" key={match.id}>
+                  <div className="match-date">
+                    <strong>
+                      {new Date(match.match_date).toLocaleDateString('en-IN', {
+                        day: '2-digit'
+                      })}
+                    </strong>
+                    <span>
+                      {new Date(match.match_date).toLocaleDateString('en-IN', {
+                        month: 'short'
+                      })}
+                    </span>
+                  </div>
 
-            <AppButton
-              onClick={() => setScoringMatch(match)}
-              variant="text-button"
-            >
-              Live Score
-            </AppButton>
+                  <div className="match-details">
+                    <strong>
+                      {currentTeam?.team_name || 'My Team'} vs {match.opponent_name}
+                    </strong>
+                    <p>
+                      <MapPin size={14} /> {match.venue || 'Venue not specified'}
+                    </p>
+                    <small>{match.match_format} · {match.status}</small>
+                  </div>
 
-            {isAdmin && (
-              <button
-                className="icon-button danger"
-                onClick={() => deleteMatch(match.id)}
-                aria-label="Delete match"
-              >
-                <Trash2 size={17} />
-              </button>
+                  <div className="match-result">
+                    {match.status === 'completed'
+                      ? `${match.team_score ?? 0} - ${match.opponent_score ?? 0}`
+                      : 'Scheduled'}
+                  </div>
+
+                  <div
+                    className="availability-section"
+                    style={{
+                      flexBasis: '100%',
+                      width: '100%',
+                      marginTop: '14px',
+                      padding: '14px',
+                      borderRadius: '10px',
+                      background: 'rgba(128, 128, 128, 0.08)'
+                    }}
+                  >
+                    <strong>Player Availability</strong>
+
+                    <div
+                      className="availability-counts"
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '12px',
+                        margin: '10px 0',
+                        fontSize: '13px'
+                      }}
+                    >
+                      <span>🟢 Available: {availableCount}</span>
+                      <span>🔴 Unavailable: {unavailableCount}</span>
+                      <span>🟡 Maybe: {maybeCount}</span>
+                    </div>
+
+                    {myPlayer ? (
+                      <>
+                        <p style={{ margin: '8px 0', fontSize: '13px' }}>
+                          Your response: <strong>
+                            {myResponse
+                              ? myResponse.status.charAt(0).toUpperCase() +
+                                myResponse.status.slice(1)
+                              : 'Not responded'}
+                          </strong>
+                        </p>
+
+                        <div
+                          className="availability-actions"
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            gap: '8px'
+                          }}
+                        >
+                          <AppButton
+                            disabled={availabilitySaving === match.id}
+                            variant={myResponse?.status === 'available' ? '' : 'text-button'}
+                            onClick={() => respondToAvailability(match.id, 'available')}
+                          >
+                            {availabilitySaving === match.id ? 'Saving...' : '✓ Available'}
+                          </AppButton>
+
+                          <AppButton
+                            disabled={availabilitySaving === match.id}
+                            variant={myResponse?.status === 'unavailable' ? '' : 'text-button'}
+                            onClick={() => respondToAvailability(match.id, 'unavailable')}
+                          >
+                            ✕ Unavailable
+                          </AppButton>
+
+                          <AppButton
+                            disabled={availabilitySaving === match.id}
+                            variant={myResponse?.status === 'maybe' ? '' : 'text-button'}
+                            onClick={() => respondToAvailability(match.id, 'maybe')}
+                          >
+                            ? Maybe
+                          </AppButton>
+                        </div>
+                      </>
+                    ) : (
+                      <p style={{ fontSize: '13px', margin: '8px 0' }}>
+                        Your account is not linked to a player profile in this team.
+                        Contact your team captain to link your player profile.
+                      </p>
+                    )}
+
+                    {isAdmin && matchResponses.length > 0 && (
+                      <div style={{ marginTop: '14px' }}>
+                        <strong style={{ fontSize: '13px' }}>
+                          Player Responses
+                        </strong>
+
+                        <div style={{ marginTop: '8px' }}>
+                          {matchResponses.map(response => {
+                            const responsePlayer = players.find(
+                              player => player.id === response.player_id
+                            )
+
+                            return (
+                              <div
+                                key={response.id}
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  gap: '10px',
+                                  padding: '7px 0',
+                                  borderBottom: '1px solid rgba(128,128,128,0.15)',
+                                  fontSize: '13px'
+                                }}
+                              >
+                                <span>
+                                  {responsePlayer?.player_name || 'Player'}
+                                </span>
+                                <strong>
+                                  {response.status.charAt(0).toUpperCase() +
+                                    response.status.slice(1)}
+                                </strong>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {isAdmin && matchResponses.length === 0 && (
+                      <p style={{ fontSize: '13px', margin: '8px 0' }}>
+                        No players have responded yet.
+                      </p>
+                    )}
+                  </div>
+
+                  <AppButton
+                    onClick={() => setScoringMatch(match)}
+                    variant="text-button"
+                  >
+                    Live Score
+                  </AppButton>
+
+                  {isAdmin && (
+                    <button
+                      className="icon-button danger"
+                      onClick={() => deleteMatch(match.id)}
+                      aria-label="Delete match"
+                    >
+                      <Trash2 size={17} />
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+
+            {!matches.length && (
+              <Empty>No matches scheduled yet.</Empty>
             )}
-          </div>
-        ))}
-
-        {!matches.length && (
-          <Empty>No matches scheduled yet.</Empty>
-        )}
-      </article>
-    </>
-  )
-}
+          </article>
+        </>
+      )
+    }
 
     if (activePage === 'Wallet') {
       return (
@@ -1066,7 +1317,6 @@ function Dashboard({ session }) {
       )
     }
 
-    // NEW PROFILE PAGE
     if (activePage === 'Profile') {
       return (
         <section className="page-grid">
