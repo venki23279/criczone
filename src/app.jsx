@@ -5,8 +5,8 @@ import Auth from './auth'
 import LiveScoring from './livescoring'
 import {
   LayoutDashboard, Users, CalendarDays, Trophy, Wallet,
-  MessageCircle, Bell, Search, Menu, X, MapPin, Clock3,
-  TrendingUp, Activity, Settings, LogOut, Plus, Award,
+  MessageCircle, Search, Menu, X, MapPin,
+  TrendingUp, Activity, Settings, LogOut, Plus,
   Trash2, RefreshCw, ChevronDown, UserRound
 } from 'lucide-react'
 
@@ -21,7 +21,13 @@ const navigation = [
   { name: 'Settings', icon: Settings }
 ]
 
-function AppButton({ children, onClick, type = 'button', variant = '', disabled = false }) {
+function AppButton({
+  children,
+  onClick,
+  type = 'button',
+  variant = '',
+  disabled = false
+}) {
   return (
     <button
       type={type}
@@ -50,25 +56,39 @@ function Empty({ children }) {
 function Dashboard({ session }) {
   const [activePage, setActivePage] = useState('Dashboard')
   const [mobileMenu, setMobileMenu] = useState(false)
+
   const [profile, setProfile] = useState(null)
   const [teams, setTeams] = useState([])
   const [selectedTeam, setSelectedTeam] = useState('')
+
   const [players, setPlayers] = useState([])
   const [matches, setMatches] = useState([])
   const [scoringMatch, setScoringMatch] = useState(null)
+
   const [expenses, setExpenses] = useState([])
   const [posts, setPosts] = useState([])
+
   const [availability, setAvailability] = useState([])
   const [myPlayer, setMyPlayer] = useState(null)
   const [availabilitySaving, setAvailabilitySaving] = useState('')
+
+  // Link Account states
+  const [linkAccountPlayerId, setLinkAccountPlayerId] = useState('')
+  const [linkAccountEmail, setLinkAccountEmail] = useState('')
+  const [linkingAccount, setLinkingAccount] = useState(false)
+
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
 
   const userId = session.user.id
-  const currentTeam = teams.find(team => team.id === selectedTeam)
+
+  const currentTeam = teams.find(
+    team => team.id === selectedTeam
+  )
 
   const isAdmin = ['owner', 'captain', 'manager'].includes(
     currentTeam?.role
@@ -78,6 +98,10 @@ function Dashboard({ session }) {
     setMessage(isError ? '' : text)
     setError(isError ? text : '')
   }
+
+  // --------------------------------------------------
+  // LOAD TEAM DATA
+  // --------------------------------------------------
 
   async function loadTeamData(teamId) {
     if (!teamId) {
@@ -91,19 +115,27 @@ function Dashboard({ session }) {
     }
 
     const results = await Promise.all([
-      supabase.from('players').select('*')
+      supabase
+        .from('players')
+        .select('*')
         .eq('team_id', teamId)
         .order('created_at', { ascending: false }),
 
-      supabase.from('matches').select('*')
+      supabase
+        .from('matches')
+        .select('*')
         .eq('team_id', teamId)
         .order('match_date', { ascending: true }),
 
-      supabase.from('expenses').select('*')
+      supabase
+        .from('expenses')
+        .select('*')
         .eq('team_id', teamId)
         .order('expense_date', { ascending: false }),
 
-      supabase.from('team_posts').select('*')
+      supabase
+        .from('team_posts')
+        .select('*')
         .eq('team_id', teamId)
         .order('created_at', { ascending: false })
     ])
@@ -121,14 +153,12 @@ function Dashboard({ session }) {
     setExpenses(results[2].data || [])
     setPosts(results[3].data || [])
 
-    // Find the player profile linked to the logged-in account.
     const linkedPlayer = playerData.find(
       player => player.user_id === userId
     )
 
     setMyPlayer(linkedPlayer || null)
 
-    // Load availability responses for this team's matches.
     if (matchIds.length > 0) {
       const { data, error } = await supabase
         .from('match_availability')
@@ -155,6 +185,7 @@ function Dashboard({ session }) {
         .maybeSingle()
 
       if (profileResult.error) throw profileResult.error
+
       setProfile(profileResult.data)
 
       const membershipResult = await supabase
@@ -189,7 +220,9 @@ function Dashboard({ session }) {
 
       const teamData = (teamResult.data || []).map(team => ({
         ...team,
-        role: memberships.find(m => m.team_id === team.id)?.role
+        role: memberships.find(
+          membership => membership.team_id === team.id
+        )?.role
       }))
 
       setTeams(teamData)
@@ -208,7 +241,7 @@ function Dashboard({ session }) {
     } finally {
       setLoading(false)
     }
-  }, [userId])
+  }, [userId, selectedTeam])
 
   useEffect(() => {
     loadData()
@@ -231,7 +264,10 @@ function Dashboard({ session }) {
     await supabase.auth.signOut()
   }
 
-  // Save profile details
+  // --------------------------------------------------
+  // PROFILE
+  // --------------------------------------------------
+
   async function saveProfile(e) {
     e.preventDefault()
 
@@ -268,6 +304,10 @@ function Dashboard({ session }) {
       setSaving(false)
     }
   }
+
+  // --------------------------------------------------
+  // TEAMS
+  // --------------------------------------------------
 
   async function createTeam(e) {
     e.preventDefault()
@@ -308,6 +348,10 @@ function Dashboard({ session }) {
     }
   }
 
+  // --------------------------------------------------
+  // PLAYERS
+  // --------------------------------------------------
+
   async function addPlayer(e) {
     e.preventDefault()
 
@@ -341,7 +385,9 @@ function Dashboard({ session }) {
     setSaving(true)
 
     try {
-      const { error } = await supabase.from('players').insert(player)
+      const { error } = await supabase
+        .from('players')
+        .insert(player)
 
       if (error) throw error
 
@@ -356,11 +402,71 @@ function Dashboard({ session }) {
     }
   }
 
+  // Link an existing player to a registered CrickZone account.
+  async function linkPlayerAccount(player) {
+    if (!isAdmin) {
+      return notify(
+        'Only team administrators can link accounts.',
+        true
+      )
+    }
+
+    if (!linkAccountEmail.trim()) {
+      return notify('Enter the player account email.', true)
+    }
+
+    const email = linkAccountEmail.trim().toLowerCase()
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return notify('Enter a valid email address.', true)
+    }
+
+    setLinkingAccount(true)
+
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        'link-player-account',
+        {
+          body: {
+            playerId: player.id,
+            teamId: selectedTeam,
+            email
+          }
+        }
+      )
+
+      if (error) throw error
+
+      if (data?.error) {
+        throw new Error(data.error)
+      }
+
+      if (!data?.success) {
+        throw new Error('Unable to confirm account linking.')
+      }
+
+      notify(`${player.player_name}'s account linked successfully.`)
+
+      setLinkAccountPlayerId('')
+      setLinkAccountEmail('')
+
+      await loadTeamData(selectedTeam)
+    } catch (err) {
+      notify(
+        err.message || 'Unable to link this account.',
+        true
+      )
+    } finally {
+      setLinkingAccount(false)
+    }
+  }
+
   async function deletePlayer(id) {
     if (!isAdmin || !window.confirm('Delete this player?')) return
 
     try {
-      const { error } = await supabase.from('players')
+      const { error } = await supabase
+        .from('players')
         .delete()
         .eq('id', id)
         .eq('team_id', selectedTeam)
@@ -373,6 +479,10 @@ function Dashboard({ session }) {
       notify(err.message || 'Unable to delete player.', true)
     }
   }
+
+  // --------------------------------------------------
+  // MATCHES
+  // --------------------------------------------------
 
   async function createMatch(e) {
     e.preventDefault()
@@ -406,7 +516,9 @@ function Dashboard({ session }) {
     setSaving(true)
 
     try {
-      const { error } = await supabase.from('matches').insert(match)
+      const { error } = await supabase
+        .from('matches')
+        .insert(match)
 
       if (error) throw error
 
@@ -421,12 +533,12 @@ function Dashboard({ session }) {
     }
   }
 
-  // Get all availability responses for a particular match.
   function getMatchAvailability(matchId) {
-    return availability.filter(item => item.match_id === matchId)
+    return availability.filter(
+      item => item.match_id === matchId
+    )
   }
 
-  // Get the logged-in player's response for a particular match.
   function getMyAvailability(matchId) {
     if (!myPlayer) return null
 
@@ -437,7 +549,6 @@ function Dashboard({ session }) {
     )
   }
 
-  // Save or update the logged-in player's availability.
   async function respondToAvailability(matchId, status) {
     if (!myPlayer) {
       return notify(
@@ -506,7 +617,8 @@ function Dashboard({ session }) {
     if (!isAdmin || !window.confirm('Delete this match?')) return
 
     try {
-      const { error } = await supabase.from('matches')
+      const { error } = await supabase
+        .from('matches')
         .delete()
         .eq('id', id)
         .eq('team_id', selectedTeam)
@@ -520,16 +632,19 @@ function Dashboard({ session }) {
     }
   }
 
+  // --------------------------------------------------
+  // WALLET
+  // --------------------------------------------------
+
   async function addExpense(e) {
     e.preventDefault()
 
     const formElement = e.currentTarget
+    const form = new FormData(formElement)
 
     if (!selectedTeam) {
       return notify('Select a team first.', true)
     }
-
-    const form = new FormData(formElement)
 
     const expense = {
       team_id: selectedTeam,
@@ -547,7 +662,9 @@ function Dashboard({ session }) {
     setSaving(true)
 
     try {
-      const { error } = await supabase.from('expenses').insert(expense)
+      const { error } = await supabase
+        .from('expenses')
+        .insert(expense)
 
       if (error) throw error
 
@@ -570,7 +687,8 @@ function Dashboard({ session }) {
     if (!window.confirm('Delete this expense?')) return
 
     try {
-      const { error } = await supabase.from('expenses')
+      const { error } = await supabase
+        .from('expenses')
         .delete()
         .eq('id', id)
         .eq('team_id', selectedTeam)
@@ -584,16 +702,19 @@ function Dashboard({ session }) {
     }
   }
 
+  // --------------------------------------------------
+  // TEAM POSTS
+  // --------------------------------------------------
+
   async function addPost(e) {
     e.preventDefault()
 
     const formElement = e.currentTarget
+    const form = new FormData(formElement)
 
     if (!selectedTeam) {
       return notify('Select a team first.', true)
     }
-
-    const form = new FormData(formElement)
 
     const post = {
       team_id: selectedTeam,
@@ -610,7 +731,9 @@ function Dashboard({ session }) {
     setSaving(true)
 
     try {
-      const { error } = await supabase.from('team_posts').insert(post)
+      const { error } = await supabase
+        .from('team_posts')
+        .insert(post)
 
       if (error) throw error
 
@@ -630,7 +753,8 @@ function Dashboard({ session }) {
     if (!window.confirm('Delete this post?')) return
 
     try {
-      const { error } = await supabase.from('team_posts')
+      const { error } = await supabase
+        .from('team_posts')
         .delete()
         .eq('id', id)
         .eq('team_id', selectedTeam)
@@ -643,6 +767,10 @@ function Dashboard({ session }) {
       notify(err.message || 'Unable to delete post.', true)
     }
   }
+
+  // --------------------------------------------------
+  // DASHBOARD CALCULATIONS
+  // --------------------------------------------------
 
   const filteredPlayers = players.filter(player =>
     player.player_name?.toLowerCase().includes(search.toLowerCase())
@@ -661,6 +789,10 @@ function Dashboard({ session }) {
     match => match.status === 'upcoming'
   )
 
+  // --------------------------------------------------
+  // PAGE CONTENT
+  // --------------------------------------------------
+
   function pageContent() {
     if (activePage === 'Dashboard') {
       return (
@@ -671,7 +803,9 @@ function Dashboard({ session }) {
               <h1>Hello, {profile?.full_name || 'Cricket Player'}!</h1>
               <p>Connect. Play. Compete.</p>
             </div>
-            <div className="welcome-icon"><Trophy size={58} /></div>
+            <div className="welcome-icon">
+              <Trophy size={58} />
+            </div>
           </section>
 
           <section className="stats-grid">
@@ -700,9 +834,14 @@ function Dashboard({ session }) {
                 <div className="match-row" key={match.id}>
                   <div>
                     <strong>vs {match.opponent_name}</strong>
-                    <p><MapPin size={14} /> {match.venue || 'Venue not set'}</p>
+                    <p>
+                      <MapPin size={14} />
+                      {match.venue || 'Venue not set'}
+                    </p>
                   </div>
-                  <span>{new Date(match.match_date).toLocaleDateString()}</span>
+                  <span>
+                    {new Date(match.match_date).toLocaleDateString()}
+                  </span>
                 </div>
               ))}
 
@@ -710,7 +849,10 @@ function Dashboard({ session }) {
                 <Empty>No upcoming matches yet.</Empty>
               )}
 
-              <AppButton variant="text-button" onClick={() => setActivePage('Matches')}>
+              <AppButton
+                variant="text-button"
+                onClick={() => setActivePage('Matches')}
+              >
                 View matches
               </AppButton>
             </article>
@@ -732,7 +874,10 @@ function Dashboard({ session }) {
                 <Empty>Your team activity will appear here.</Empty>
               )}
 
-              <AppButton variant="text-button" onClick={() => setActivePage('Messages')}>
+              <AppButton
+                variant="text-button"
+                onClick={() => setActivePage('Messages')}
+              >
                 Open community
               </AppButton>
             </article>
@@ -743,6 +888,7 @@ function Dashboard({ session }) {
               <h2>Quick Actions</h2>
               <TrendingUp />
             </div>
+
             <div className="quick-actions">
               <AppButton onClick={() => setActivePage('Players')}>
                 <Plus size={17} /> Players
@@ -759,6 +905,10 @@ function Dashboard({ session }) {
       )
     }
 
+    // --------------------------------------------------
+    // TEAMS PAGE
+    // --------------------------------------------------
+
     if (activePage === 'Teams') {
       return (
         <section className="page-grid">
@@ -770,11 +920,21 @@ function Dashboard({ session }) {
 
             <form onSubmit={createTeam} className="app-form">
               <Field label="Team name">
-                <input name="team_name" placeholder="Enter team name" required />
+                <input
+                  name="team_name"
+                  placeholder="Enter team name"
+                  required
+                />
               </Field>
+
               <Field label="Description">
-                <textarea name="description" placeholder="Tell us about your team" rows="3" />
+                <textarea
+                  name="description"
+                  placeholder="Tell us about your team"
+                  rows="3"
+                />
               </Field>
+
               <AppButton type="submit" disabled={saving}>
                 {saving ? 'Creating...' : 'Create Team'}
               </AppButton>
@@ -795,10 +955,14 @@ function Dashboard({ session }) {
                 onClick={() => changeTeam(team.id)}
               >
                 <span className="team-emblem"><Trophy /></span>
+
                 <span className="team-details">
                   <strong>{team.team_name}</strong>
-                  <small>{team.role || 'Member'} · {team.description || 'Cricket team'}</small>
+                  <small>
+                    {team.role || 'Member'} · {team.description || 'Cricket team'}
+                  </small>
                 </span>
+
                 {selectedTeam === team.id && (
                   <span className="selected-label">Selected</span>
                 )}
@@ -810,6 +974,10 @@ function Dashboard({ session }) {
         </section>
       )
     }
+
+    // --------------------------------------------------
+    // PLAYERS PAGE WITH LINK ACCOUNT
+    // --------------------------------------------------
 
     if (activePage === 'Players') {
       return (
@@ -829,13 +997,18 @@ function Dashboard({ session }) {
                   placeholder="Search players..."
                 />
               </div>
+
               <span>{players.length} players</span>
             </div>
 
             {isAdmin && (
               <form onSubmit={addPlayer} className="app-form form-grid">
                 <Field label="Player name">
-                  <input name="player_name" placeholder="Full name" required />
+                  <input
+                    name="player_name"
+                    placeholder="Full name"
+                    required
+                  />
                 </Field>
 
                 <Field label="Player role">
@@ -856,11 +1029,20 @@ function Dashboard({ session }) {
                 </Field>
 
                 <Field label="Bowling style">
-                  <input name="bowling_style" placeholder="e.g. Right-arm fast" />
+                  <input
+                    name="bowling_style"
+                    placeholder="e.g. Right-arm fast"
+                  />
                 </Field>
 
                 <Field label="Jersey number">
-                  <input name="jersey_number" type="number" min="1" max="999" placeholder="Optional" />
+                  <input
+                    name="jersey_number"
+                    type="number"
+                    min="1"
+                    max="999"
+                    placeholder="Optional"
+                  />
                 </Field>
 
                 <div className="form-action">
@@ -878,21 +1060,110 @@ function Dashboard({ session }) {
                 <div className="player-avatar">
                   {player.player_name?.charAt(0)?.toUpperCase()}
                 </div>
+
                 <div className="player-info">
                   <strong>{player.player_name}</strong>
                   <span>{player.player_role || 'Player'}</span>
                   <small>
                     {player.batting_style || 'Batting N/A'} · {player.bowling_style || 'Bowling N/A'}
                   </small>
+
+                  {player.user_id ? (
+                    <small style={{ color: '#22c55e' }}>
+                      ✓ Account linked
+                    </small>
+                  ) : (
+                    <small style={{ color: '#f59e0b' }}>
+                      Account not linked
+                    </small>
+                  )}
                 </div>
+
                 {isAdmin && (
-                  <button
-                    className="icon-button danger"
-                    onClick={() => deletePlayer(player.id)}
-                    aria-label="Delete player"
-                  >
-                    <Trash2 size={17} />
-                  </button>
+                  <div style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px'
+                  }}>
+                    {!player.user_id && (
+                      <AppButton
+                        variant="text-button"
+                        onClick={() => {
+                          setLinkAccountPlayerId(
+                            linkAccountPlayerId === player.id
+                              ? ''
+                              : player.id
+                          )
+                          setLinkAccountEmail('')
+                        }}
+                      >
+                        Link Account
+                      </AppButton>
+                    )}
+
+                    <button
+                      className="icon-button danger"
+                      onClick={() => deletePlayer(player.id)}
+                      aria-label="Delete player"
+                    >
+                      <Trash2 size={17} />
+                    </button>
+                  </div>
+                )}
+
+                {isAdmin && linkAccountPlayerId === player.id && (
+                  <div style={{
+                    flexBasis: '100%',
+                    width: '100%',
+                    marginTop: '12px',
+                    padding: '12px',
+                    borderRadius: '10px',
+                    background: 'rgba(128,128,128,0.08)'
+                  }}>
+                    <strong>Link CrickZone Account</strong>
+
+                    <p style={{
+                      fontSize: '13px',
+                      margin: '8px 0'
+                    }}>
+                      Enter the email address this player uses to log in.
+                    </p>
+
+                    <input
+                      type="email"
+                      value={linkAccountEmail}
+                      onChange={e => setLinkAccountEmail(e.target.value)}
+                      placeholder="player@example.com"
+                      style={{
+                        width: '100%',
+                        marginBottom: '10px'
+                      }}
+                    />
+
+                    <div style={{
+                      display: 'flex',
+                      gap: '8px',
+                      flexWrap: 'wrap'
+                    }}>
+                      <AppButton
+                        disabled={linkingAccount}
+                        onClick={() => linkPlayerAccount(player)}
+                      >
+                        {linkingAccount ? 'Linking...' : 'Confirm Link'}
+                      </AppButton>
+
+                      <AppButton
+                        variant="text-button"
+                        disabled={linkingAccount}
+                        onClick={() => {
+                          setLinkAccountPlayerId('')
+                          setLinkAccountEmail('')
+                        }}
+                      >
+                        Cancel
+                      </AppButton>
+                    </div>
+                  </div>
                 )}
               </article>
             ))}
@@ -904,6 +1175,10 @@ function Dashboard({ session }) {
         </>
       )
     }
+
+    // --------------------------------------------------
+    // MATCHES PAGE
+    // --------------------------------------------------
 
     if (activePage === 'Matches') {
       if (scoringMatch) {
@@ -929,15 +1204,26 @@ function Dashboard({ session }) {
 
               <form onSubmit={createMatch} className="app-form form-grid">
                 <Field label="Opponent">
-                  <input name="opponent_name" placeholder="Opponent team" required />
+                  <input
+                    name="opponent_name"
+                    placeholder="Opponent team"
+                    required
+                  />
                 </Field>
 
                 <Field label="Date and time">
-                  <input name="match_date" type="datetime-local" required />
+                  <input
+                    name="match_date"
+                    type="datetime-local"
+                    required
+                  />
                 </Field>
 
                 <Field label="Venue">
-                  <input name="venue" placeholder="Ground / stadium" />
+                  <input
+                    name="venue"
+                    placeholder="Ground / stadium"
+                  />
                 </Field>
 
                 <Field label="Format">
@@ -967,15 +1253,19 @@ function Dashboard({ session }) {
 
             {matches.map(match => {
               const matchResponses = getMatchAvailability(match.id)
+
               const availableCount = matchResponses.filter(
                 item => item.status === 'available'
               ).length
+
               const unavailableCount = matchResponses.filter(
                 item => item.status === 'unavailable'
               ).length
+
               const maybeCount = matchResponses.filter(
                 item => item.status === 'maybe'
               ).length
+
               const myResponse = getMyAvailability(match.id)
 
               return (
@@ -986,6 +1276,7 @@ function Dashboard({ session }) {
                         day: '2-digit'
                       })}
                     </strong>
+
                     <span>
                       {new Date(match.match_date).toLocaleDateString('en-IN', {
                         month: 'short'
@@ -997,9 +1288,12 @@ function Dashboard({ session }) {
                     <strong>
                       {currentTeam?.team_name || 'My Team'} vs {match.opponent_name}
                     </strong>
+
                     <p>
-                      <MapPin size={14} /> {match.venue || 'Venue not specified'}
+                      <MapPin size={14} />
+                      {match.venue || 'Venue not specified'}
                     </p>
+
                     <small>{match.match_format} · {match.status}</small>
                   </div>
 
@@ -1039,8 +1333,12 @@ function Dashboard({ session }) {
 
                     {myPlayer ? (
                       <>
-                        <p style={{ margin: '8px 0', fontSize: '13px' }}>
-                          Your response: <strong>
+                        <p style={{
+                          margin: '8px 0',
+                          fontSize: '13px'
+                        }}>
+                          Your response:{' '}
+                          <strong>
                             {myResponse
                               ? myResponse.status.charAt(0).toUpperCase() +
                                 myResponse.status.slice(1)
@@ -1058,31 +1356,54 @@ function Dashboard({ session }) {
                         >
                           <AppButton
                             disabled={availabilitySaving === match.id}
-                            variant={myResponse?.status === 'available' ? '' : 'text-button'}
-                            onClick={() => respondToAvailability(match.id, 'available')}
+                            variant={
+                              myResponse?.status === 'available'
+                                ? ''
+                                : 'text-button'
+                            }
+                            onClick={() =>
+                              respondToAvailability(match.id, 'available')
+                            }
                           >
-                            {availabilitySaving === match.id ? 'Saving...' : '✓ Available'}
+                            {availabilitySaving === match.id
+                              ? 'Saving...'
+                              : '✓ Available'}
                           </AppButton>
 
                           <AppButton
                             disabled={availabilitySaving === match.id}
-                            variant={myResponse?.status === 'unavailable' ? '' : 'text-button'}
-                            onClick={() => respondToAvailability(match.id, 'unavailable')}
+                            variant={
+                              myResponse?.status === 'unavailable'
+                                ? ''
+                                : 'text-button'
+                            }
+                            onClick={() =>
+                              respondToAvailability(match.id, 'unavailable')
+                            }
                           >
                             ✕ Unavailable
                           </AppButton>
 
                           <AppButton
                             disabled={availabilitySaving === match.id}
-                            variant={myResponse?.status === 'maybe' ? '' : 'text-button'}
-                            onClick={() => respondToAvailability(match.id, 'maybe')}
+                            variant={
+                              myResponse?.status === 'maybe'
+                                ? ''
+                                : 'text-button'
+                            }
+                            onClick={() =>
+                              respondToAvailability(match.id, 'maybe')
+                            }
                           >
                             ? Maybe
                           </AppButton>
                         </div>
                       </>
                     ) : (
-                      <p style={{ fontSize: '13px', margin: '8px 0' }}>
+                      <p style={{
+                        fontSize: '13px',
+                        margin: '8px 0'
+                      }}>
                         Your account is not linked to a player profile in this team.
                         Contact your team captain to link your player profile.
                       </p>
@@ -1115,6 +1436,7 @@ function Dashboard({ session }) {
                                 <span>
                                   {responsePlayer?.player_name || 'Player'}
                                 </span>
+
                                 <strong>
                                   {response.status.charAt(0).toUpperCase() +
                                     response.status.slice(1)}
@@ -1127,7 +1449,10 @@ function Dashboard({ session }) {
                     )}
 
                     {isAdmin && matchResponses.length === 0 && (
-                      <p style={{ fontSize: '13px', margin: '8px 0' }}>
+                      <p style={{
+                        fontSize: '13px',
+                        margin: '8px 0'
+                      }}>
                         No players have responded yet.
                       </p>
                     )}
@@ -1161,6 +1486,10 @@ function Dashboard({ session }) {
       )
     }
 
+    // --------------------------------------------------
+    // WALLET PAGE
+    // --------------------------------------------------
+
     if (activePage === 'Wallet') {
       return (
         <>
@@ -1186,11 +1515,21 @@ function Dashboard({ session }) {
 
             <form onSubmit={addExpense} className="app-form form-grid">
               <Field label="Description">
-                <input name="description" placeholder="e.g. Ground booking" required />
+                <input
+                  name="description"
+                  placeholder="e.g. Ground booking"
+                  required
+                />
               </Field>
 
               <Field label="Amount (₹)">
-                <input name="amount" type="number" min="1" step="0.01" required />
+                <input
+                  name="amount"
+                  type="number"
+                  min="1"
+                  step="0.01"
+                  required
+                />
               </Field>
 
               <Field label="Category">
@@ -1233,7 +1572,9 @@ function Dashboard({ session }) {
                   <small>{item.category} · {item.expense_date}</small>
                 </div>
 
-                <strong>₹{Number(item.amount).toLocaleString('en-IN')}</strong>
+                <strong>
+                  ₹{Number(item.amount).toLocaleString('en-IN')}
+                </strong>
 
                 {isAdmin && (
                   <button
@@ -1254,6 +1595,10 @@ function Dashboard({ session }) {
       )
     }
 
+    // --------------------------------------------------
+    // MESSAGES PAGE
+    // --------------------------------------------------
+
     if (activePage === 'Messages') {
       return (
         <>
@@ -1265,7 +1610,11 @@ function Dashboard({ session }) {
 
             <form onSubmit={addPost} className="app-form">
               <Field label="Post title">
-                <input name="title" placeholder="Announcement title" required />
+                <input
+                  name="title"
+                  placeholder="Announcement title"
+                  required
+                />
               </Field>
 
               <Field label="Message">
@@ -1316,6 +1665,10 @@ function Dashboard({ session }) {
         </>
       )
     }
+
+    // --------------------------------------------------
+    // PROFILE PAGE
+    // --------------------------------------------------
 
     if (activePage === 'Profile') {
       return (
@@ -1376,6 +1729,10 @@ function Dashboard({ session }) {
       )
     }
 
+    // --------------------------------------------------
+    // SETTINGS PAGE
+    // --------------------------------------------------
+
     if (activePage === 'Settings') {
       return (
         <article className="panel">
@@ -1386,8 +1743,10 @@ function Dashboard({ session }) {
 
           <div className="profile-summary">
             <div className="large-avatar">
-              {(profile?.full_name || session.user.email || 'C').charAt(0).toUpperCase()}
+              {(profile?.full_name || session.user.email || 'C')
+                .charAt(0).toUpperCase()}
             </div>
+
             <div>
               <h2>{profile?.full_name || 'CrickZone User'}</h2>
               <p>{session.user.email}</p>
@@ -1409,7 +1768,10 @@ function Dashboard({ session }) {
             <strong>{currentTeam?.role || 'Not a member'}</strong>
           </div>
 
-          <AppButton variant="danger-button" onClick={logout}>
+          <AppButton
+            variant="danger-button"
+            onClick={logout}
+          >
             <LogOut size={17} /> Sign out
           </AppButton>
         </article>
@@ -1418,6 +1780,10 @@ function Dashboard({ session }) {
 
     return <Empty>Section not found.</Empty>
   }
+
+  // --------------------------------------------------
+  // MAIN LAYOUT
+  // --------------------------------------------------
 
   return (
     <div className="app-shell">
@@ -1433,6 +1799,7 @@ function Dashboard({ session }) {
         <div className="brand">
           <Trophy size={27} />
           <span>CRICKZONE</span>
+
           <button
             className="mobile-close"
             onClick={() => setMobileMenu(false)}
@@ -1564,6 +1931,10 @@ function Dashboard({ session }) {
   )
 }
 
+// --------------------------------------------------
+// AUTHENTICATION
+// --------------------------------------------------
+
 export default function App() {
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -1578,11 +1949,17 @@ export default function App() {
 
         if (error) throw error
 
-        if (mounted) setSession(data.session)
+        if (mounted) {
+          setSession(data.session)
+        }
       } catch (err) {
-        if (mounted) setAuthError(err.message)
+        if (mounted) {
+          setAuthError(err.message)
+        }
       } finally {
-        if (mounted) setLoading(false)
+        if (mounted) {
+          setLoading(false)
+        }
       }
     }
 
@@ -1591,7 +1968,9 @@ export default function App() {
     const {
       data: { subscription }
     } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      if (mounted) setSession(newSession)
+      if (mounted) {
+        setSession(newSession)
+      }
     })
 
     return () => {
@@ -1601,7 +1980,11 @@ export default function App() {
   }, [])
 
   if (loading) {
-    return <div className="loading-screen">Loading CrickZone...</div>
+    return (
+      <div className="loading-screen">
+        Loading CrickZone...
+      </div>
+    )
   }
 
   if (authError) {
@@ -1609,6 +1992,7 @@ export default function App() {
       <div className="loading-screen">
         <h2>Authentication error</h2>
         <p>{authError}</p>
+
         <button onClick={() => window.location.reload()}>
           Retry
         </button>
