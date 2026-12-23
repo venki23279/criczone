@@ -3,6 +3,8 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import Auth from './auth'
 import LiveScoring from './livescoring'
+import Analysis from './analysis'
+
 import {
   LayoutDashboard, Users, CalendarDays, Trophy, Wallet,
   MessageCircle, Search, Menu, X, MapPin,
@@ -12,6 +14,7 @@ import {
 
 const navigation = [
   { name: 'Dashboard', icon: LayoutDashboard },
+  { name: 'Analysis', icon: TrendingUp },
   { name: 'Teams', icon: Trophy },
   { name: 'Players', icon: Users },
   { name: 'Matches', icon: CalendarDays },
@@ -72,7 +75,6 @@ function Dashboard({ session }) {
   const [myPlayer, setMyPlayer] = useState(null)
   const [availabilitySaving, setAvailabilitySaving] = useState('')
 
-  // Link Account states
   const [linkAccountPlayerId, setLinkAccountPlayerId] = useState('')
   const [linkAccountEmail, setLinkAccountEmail] = useState('')
   const [linkingAccount, setLinkingAccount] = useState(false)
@@ -235,6 +237,13 @@ function Dashboard({ session }) {
 
       if (activeId) {
         await loadTeamData(activeId)
+      } else {
+        setPlayers([])
+        setMatches([])
+        setExpenses([])
+        setPosts([])
+        setAvailability([])
+        setMyPlayer(null)
       }
     } catch (err) {
       notify(err.message || 'Unable to load application data.', true)
@@ -459,10 +468,7 @@ function Dashboard({ session }) {
 
       await loadTeamData(selectedTeam)
     } catch (err) {
-      notify(
-        err.message || 'Unable to link this account.',
-        true
-      )
+      notify(err.message || 'Unable to link this account.', true)
     } finally {
       setLinkingAccount(false)
     }
@@ -611,10 +617,7 @@ function Dashboard({ session }) {
             : 'You selected Maybe.'
       )
     } catch (err) {
-      notify(
-        err.message || 'Unable to save your availability.',
-        true
-      )
+      notify(err.message || 'Unable to save your availability.', true)
     } finally {
       setAvailabilitySaving('')
     }
@@ -847,7 +850,9 @@ function Dashboard({ session }) {
                     </p>
                   </div>
                   <span>
-                    {new Date(match.match_date).toLocaleDateString()}
+                    {match.match_date
+                      ? new Date(match.match_date).toLocaleDateString()
+                      : 'Date not set'}
                   </span>
                 </div>
               ))}
@@ -906,13 +911,32 @@ function Dashboard({ session }) {
               <AppButton onClick={() => setActivePage('Teams')}>
                 <Trophy size={17} /> Teams
               </AppButton>
+              <AppButton onClick={() => setActivePage('Analysis')}>
+                <TrendingUp size={17} /> Analysis
+              </AppButton>
             </div>
           </section>
         </>
       )
     }
 
+    // --------------------------------------------------
+    // ANALYSIS PAGE
+    // --------------------------------------------------
+
+    if (activePage === 'Analysis') {
+      return (
+        <Analysis
+          team={currentTeam}
+          matches={matches}
+          players={players}
+        />
+      )
+    }
+
+    // --------------------------------------------------
     // TEAMS PAGE
+    // --------------------------------------------------
 
     if (activePage === 'Teams') {
       return (
@@ -980,7 +1004,9 @@ function Dashboard({ session }) {
       )
     }
 
+    // --------------------------------------------------
     // PLAYERS PAGE
+    // --------------------------------------------------
 
     if (activePage === 'Players') {
       return (
@@ -1179,7 +1205,9 @@ function Dashboard({ session }) {
       )
     }
 
+    // --------------------------------------------------
     // MATCHES PAGE
+    // --------------------------------------------------
 
     if (activePage === 'Matches') {
       if (scoringMatch) {
@@ -1273,15 +1301,19 @@ function Dashboard({ session }) {
                 <div className="match-card" key={match.id}>
                   <div className="match-date">
                     <strong>
-                      {new Date(match.match_date).toLocaleDateString('en-IN', {
-                        day: '2-digit'
-                      })}
+                      {match.match_date
+                        ? new Date(match.match_date).toLocaleDateString('en-IN', {
+                            day: '2-digit'
+                          })
+                        : '--'}
                     </strong>
 
                     <span>
-                      {new Date(match.match_date).toLocaleDateString('en-IN', {
-                        month: 'short'
-                      })}
+                      {match.match_date
+                        ? new Date(match.match_date).toLocaleDateString('en-IN', {
+                            month: 'short'
+                          })
+                        : 'TBD'}
                     </span>
                   </div>
 
@@ -1487,7 +1519,9 @@ function Dashboard({ session }) {
       )
     }
 
+    // --------------------------------------------------
     // WALLET PAGE
+    // --------------------------------------------------
 
     if (activePage === 'Wallet') {
       return (
@@ -1594,7 +1628,9 @@ function Dashboard({ session }) {
       )
     }
 
+    // --------------------------------------------------
     // MESSAGES PAGE
+    // --------------------------------------------------
 
     if (activePage === 'Messages') {
       return (
@@ -1663,7 +1699,9 @@ function Dashboard({ session }) {
       )
     }
 
+    // --------------------------------------------------
     // PROFILE PAGE
+    // --------------------------------------------------
 
     if (activePage === 'Profile') {
       return (
@@ -1724,7 +1762,9 @@ function Dashboard({ session }) {
       )
     }
 
+    // --------------------------------------------------
     // SETTINGS PAGE
+    // --------------------------------------------------
 
     if (activePage === 'Settings') {
       return (
@@ -1815,6 +1855,7 @@ function Dashboard({ session }) {
                   setActivePage(item.name)
                   setMobileMenu(false)
                   setSearch('')
+                  setScoringMatch(null)
                 }}
               >
                 <Icon size={19} />
