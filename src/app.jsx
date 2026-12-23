@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import Auth from './auth'
 import LiveScoring from './livescoring'
+import Analysis from './analysis'
 import {
   LayoutDashboard, Users, CalendarDays, Trophy, Wallet,
   MessageCircle, Search, Menu, X, MapPin,
