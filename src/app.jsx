@@ -402,7 +402,10 @@ function Dashboard({ session }) {
     }
   }
 
-  // Link an existing player to a registered CrickZone account.
+  // --------------------------------------------------
+  // LINK PLAYER ACCOUNT
+  // --------------------------------------------------
+
   async function linkPlayerAccount(player) {
     if (!isAdmin) {
       return notify(
@@ -425,17 +428,21 @@ function Dashboard({ session }) {
 
     try {
       const { data, error } = await supabase.functions.invoke(
-        'link-player-account',
+        'hyper-endpoint',
         {
           body: {
-            playerId: player.id,
-            teamId: selectedTeam,
-            email
+            player_id: player.id,
+            team_id: selectedTeam,
+            email: email
           }
         }
       )
 
-      if (error) throw error
+      if (error) {
+        throw new Error(
+          data?.error || error.message || 'Edge Function request failed.'
+        )
+      }
 
       if (data?.error) {
         throw new Error(data.error)
@@ -905,9 +912,7 @@ function Dashboard({ session }) {
       )
     }
 
-    // --------------------------------------------------
     // TEAMS PAGE
-    // --------------------------------------------------
 
     if (activePage === 'Teams') {
       return (
@@ -975,9 +980,7 @@ function Dashboard({ session }) {
       )
     }
 
-    // --------------------------------------------------
-    // PLAYERS PAGE WITH LINK ACCOUNT
-    // --------------------------------------------------
+    // PLAYERS PAGE
 
     if (activePage === 'Players') {
       return (
@@ -1176,9 +1179,7 @@ function Dashboard({ session }) {
       )
     }
 
-    // --------------------------------------------------
     // MATCHES PAGE
-    // --------------------------------------------------
 
     if (activePage === 'Matches') {
       if (scoringMatch) {
@@ -1486,9 +1487,7 @@ function Dashboard({ session }) {
       )
     }
 
-    // --------------------------------------------------
     // WALLET PAGE
-    // --------------------------------------------------
 
     if (activePage === 'Wallet') {
       return (
@@ -1595,9 +1594,7 @@ function Dashboard({ session }) {
       )
     }
 
-    // --------------------------------------------------
     // MESSAGES PAGE
-    // --------------------------------------------------
 
     if (activePage === 'Messages') {
       return (
@@ -1666,9 +1663,7 @@ function Dashboard({ session }) {
       )
     }
 
-    // --------------------------------------------------
     // PROFILE PAGE
-    // --------------------------------------------------
 
     if (activePage === 'Profile') {
       return (
@@ -1729,9 +1724,7 @@ function Dashboard({ session }) {
       )
     }
 
-    // --------------------------------------------------
     // SETTINGS PAGE
-    // --------------------------------------------------
 
     if (activePage === 'Settings') {
       return (
