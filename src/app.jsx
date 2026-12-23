@@ -19,9 +19,14 @@ const navigation = [
   { name: 'Settings', icon: Settings }
 ]
 
-function AppButton({ children, onClick, type = 'button', variant = '' }) {
+function AppButton({ children, onClick, type = 'button', variant = '', disabled = false }) {
   return (
-    <button type={type} className={`app-button ${variant}`} onClick={onClick}>
+    <button
+      type={type}
+      className={`app-button ${variant}`}
+      onClick={onClick}
+      disabled={disabled}
+    >
       {children}
     </button>
   )
@@ -58,6 +63,7 @@ function Dashboard({ session }) {
 
   const userId = session.user.id
   const currentTeam = teams.find(team => team.id === selectedTeam)
+
   const isAdmin = ['owner', 'captain', 'manager'].includes(
     currentTeam?.role
   )
@@ -65,6 +71,43 @@ function Dashboard({ session }) {
   const notify = (text, isError = false) => {
     setMessage(isError ? '' : text)
     setError(isError ? text : '')
+  }
+
+  async function loadTeamData(teamId) {
+    if (!teamId) {
+      setPlayers([])
+      setMatches([])
+      setExpenses([])
+      setPosts([])
+      return
+    }
+
+    const results = await Promise.all([
+      supabase.from('players').select('*')
+        .eq('team_id', teamId)
+        .order('created_at', { ascending: false }),
+
+      supabase.from('matches').select('*')
+        .eq('team_id', teamId)
+        .order('match_date', { ascending: true }),
+
+      supabase.from('expenses').select('*')
+        .eq('team_id', teamId)
+        .order('expense_date', { ascending: false }),
+
+      supabase.from('team_posts').select('*')
+        .eq('team_id', teamId)
+        .order('created_at', { ascending: false })
+    ])
+
+    for (const result of results) {
+      if (result.error) throw result.error
+    }
+
+    setPlayers(results[0].data || [])
+    setMatches(results[1].data || [])
+    setExpenses(results[2].data || [])
+    setPosts(results[3].data || [])
   }
 
   const loadData = useCallback(async () => {
@@ -132,30 +175,6 @@ function Dashboard({ session }) {
     }
   }, [userId])
 
-  async function loadTeamData(teamId) {
-    if (!teamId) return
-
-    const results = await Promise.all([
-      supabase.from('players').select('*')
-        .eq('team_id', teamId).order('created_at', { ascending: false }),
-      supabase.from('matches').select('*')
-        .eq('team_id', teamId).order('match_date', { ascending: true }),
-      supabase.from('expenses').select('*')
-        .eq('team_id', teamId).order('expense_date', { ascending: false }),
-      supabase.from('team_posts').select('*')
-        .eq('team_id', teamId).order('created_at', { ascending: false })
-    ])
-
-    for (const result of results) {
-      if (result.error) throw result.error
-    }
-
-    setPlayers(results[0].data || [])
-    setMatches(results[1].data || [])
-    setExpenses(results[2].data || [])
-    setPosts(results[3].data || [])
-  }
-
   useEffect(() => {
     loadData()
   }, [loadData])
@@ -163,10 +182,11 @@ function Dashboard({ session }) {
   async function changeTeam(teamId) {
     setSelectedTeam(teamId)
     setLoading(true)
+
     try {
       await loadTeamData(teamId)
     } catch (err) {
-      notify(err.message, true)
+      notify(err.message || 'Unable to load team data.', true)
     } finally {
       setLoading(false)
     }
@@ -176,15 +196,22 @@ function Dashboard({ session }) {
     await supabase.auth.signOut()
   }
 
+  // FIXED: Save the form element before awaiting Supabase.
   async function createTeam(e) {
     e.preventDefault()
-    const form = new FormData(e.currentTarget)
+
+    const formElement = e.currentTarget
+    const form = new FormData(formElement)
+
     const teamName = form.get('team_name')?.trim()
     const description = form.get('description')?.trim()
 
-    if (!teamName) return notify('Enter a team name.', true)
+    if (!teamName) {
+      return notify('Enter a team name.', true)
+    }
 
     setSaving(true)
+
     try {
       const { data, error } = await supabase.rpc('create_team', {
         p_team_name: teamName,
@@ -194,23 +221,38 @@ function Dashboard({ session }) {
 
       if (error) throw error
 
+      formElement.reset()
+
       notify('Team created successfully! You are the team captain.')
-      e.currentTarget.reset()
+
       await loadData()
-      if (data) setSelectedTeam(data)
+
+      if (data) {
+        await changeTeam(data)
+      }
     } catch (err) {
-      notify(err.message, true)
+      notify(err.message || 'Unable to create team.', true)
     } finally {
       setSaving(false)
     }
   }
 
+  // FIXED: Capture form element before asynchronous operations.
   async function addPlayer(e) {
     e.preventDefault()
-    if (!selectedTeam) return notify('Create or select a team first.', true)
-    if (!isAdmin) return notify('Only team administrators can add players.', true)
 
-    const form = new FormData(e.currentTarget)
+    const formElement = e.currentTarget
+
+    if (!selectedTeam) {
+      return notify('Create or select a team first.', true)
+    }
+
+    if (!isAdmin) {
+      return notify('Only team administrators can add players.', true)
+    }
+
+    const form = new FormData(formElement)
+
     const player = {
       team_id: selectedTeam,
       player_name: form.get('player_name')?.trim(),
@@ -218,20 +260,27 @@ function Dashboard({ session }) {
       batting_style: form.get('batting_style') || null,
       bowling_style: form.get('bowling_style') || null,
       jersey_number: form.get('jersey_number')
-        ? Number(form.get('jersey_number')) : null
+        ? Number(form.get('jersey_number'))
+        : null
     }
 
-    if (!player.player_name) return notify('Enter the player name.', true)
+    if (!player.player_name) {
+      return notify('Enter the player name.', true)
+    }
 
     setSaving(true)
+
     try {
       const { error } = await supabase.from('players').insert(player)
+
       if (error) throw error
+
+      formElement.reset()
       notify('Player added successfully.')
-      e.currentTarget.reset()
+
       await loadTeamData(selectedTeam)
     } catch (err) {
-      notify(err.message, true)
+      notify(err.message || 'Unable to add player.', true)
     } finally {
       setSaving(false)
     }
@@ -239,23 +288,38 @@ function Dashboard({ session }) {
 
   async function deletePlayer(id) {
     if (!isAdmin || !window.confirm('Delete this player?')) return
+
     try {
       const { error } = await supabase.from('players')
-        .delete().eq('id', id).eq('team_id', selectedTeam)
+        .delete()
+        .eq('id', id)
+        .eq('team_id', selectedTeam)
+
       if (error) throw error
+
       notify('Player deleted.')
       await loadTeamData(selectedTeam)
     } catch (err) {
-      notify(err.message, true)
+      notify(err.message || 'Unable to delete player.', true)
     }
   }
 
+  // FIXED: Capture form element before asynchronous operations.
   async function createMatch(e) {
     e.preventDefault()
-    if (!selectedTeam) return notify('Select a team first.', true)
-    if (!isAdmin) return notify('Only team administrators can create matches.', true)
 
-    const form = new FormData(e.currentTarget)
+    const formElement = e.currentTarget
+
+    if (!selectedTeam) {
+      return notify('Select a team first.', true)
+    }
+
+    if (!isAdmin) {
+      return notify('Only team administrators can create matches.', true)
+    }
+
+    const form = new FormData(formElement)
+
     const match = {
       team_id: selectedTeam,
       opponent_name: form.get('opponent_name')?.trim(),
@@ -271,14 +335,18 @@ function Dashboard({ session }) {
     }
 
     setSaving(true)
+
     try {
       const { error } = await supabase.from('matches').insert(match)
+
       if (error) throw error
+
+      formElement.reset()
       notify('Match created successfully.')
-      e.currentTarget.reset()
+
       await loadTeamData(selectedTeam)
     } catch (err) {
-      notify(err.message, true)
+      notify(err.message || 'Unable to create match.', true)
     } finally {
       setSaving(false)
     }
@@ -286,22 +354,34 @@ function Dashboard({ session }) {
 
   async function deleteMatch(id) {
     if (!isAdmin || !window.confirm('Delete this match?')) return
+
     try {
       const { error } = await supabase.from('matches')
-        .delete().eq('id', id).eq('team_id', selectedTeam)
+        .delete()
+        .eq('id', id)
+        .eq('team_id', selectedTeam)
+
       if (error) throw error
+
       notify('Match deleted.')
       await loadTeamData(selectedTeam)
     } catch (err) {
-      notify(err.message, true)
+      notify(err.message || 'Unable to delete match.', true)
     }
   }
 
+  // FIXED: Capture form element before asynchronous operations.
   async function addExpense(e) {
     e.preventDefault()
-    if (!selectedTeam) return notify('Select a team first.', true)
 
-    const form = new FormData(e.currentTarget)
+    const formElement = e.currentTarget
+
+    if (!selectedTeam) {
+      return notify('Select a team first.', true)
+    }
+
+    const form = new FormData(formElement)
+
     const expense = {
       team_id: selectedTeam,
       description: form.get('description')?.trim(),
@@ -316,37 +396,57 @@ function Dashboard({ session }) {
     }
 
     setSaving(true)
+
     try {
       const { error } = await supabase.from('expenses').insert(expense)
+
       if (error) throw error
+
+      formElement.reset()
       notify('Expense recorded.')
-      e.currentTarget.reset()
+
       await loadTeamData(selectedTeam)
     } catch (err) {
-      notify(err.message, true)
+      notify(err.message || 'Unable to record expense.', true)
     } finally {
       setSaving(false)
     }
   }
 
   async function deleteExpense(id) {
+    if (!isAdmin) {
+      return notify('Only team administrators can delete expenses.', true)
+    }
+
     if (!window.confirm('Delete this expense?')) return
+
     try {
       const { error } = await supabase.from('expenses')
-        .delete().eq('id', id).eq('team_id', selectedTeam)
+        .delete()
+        .eq('id', id)
+        .eq('team_id', selectedTeam)
+
       if (error) throw error
+
       notify('Expense deleted.')
       await loadTeamData(selectedTeam)
     } catch (err) {
-      notify(err.message, true)
+      notify(err.message || 'Unable to delete expense.', true)
     }
   }
 
+  // FIXED: Capture form element before asynchronous operations.
   async function addPost(e) {
     e.preventDefault()
-    if (!selectedTeam) return notify('Select a team first.', true)
 
-    const form = new FormData(e.currentTarget)
+    const formElement = e.currentTarget
+
+    if (!selectedTeam) {
+      return notify('Select a team first.', true)
+    }
+
+    const form = new FormData(formElement)
+
     const post = {
       team_id: selectedTeam,
       author_id: userId,
@@ -360,14 +460,18 @@ function Dashboard({ session }) {
     }
 
     setSaving(true)
+
     try {
       const { error } = await supabase.from('team_posts').insert(post)
+
       if (error) throw error
+
+      formElement.reset()
       notify('Post published.')
-      e.currentTarget.reset()
+
       await loadTeamData(selectedTeam)
     } catch (err) {
-      notify(err.message, true)
+      notify(err.message || 'Unable to publish post.', true)
     } finally {
       setSaving(false)
     }
@@ -376,14 +480,19 @@ function Dashboard({ session }) {
   async function deletePost(id, authorId) {
     if (authorId !== userId && !isAdmin) return
     if (!window.confirm('Delete this post?')) return
+
     try {
       const { error } = await supabase.from('team_posts')
-        .delete().eq('id', id).eq('team_id', selectedTeam)
+        .delete()
+        .eq('id', id)
+        .eq('team_id', selectedTeam)
+
       if (error) throw error
+
       notify('Post deleted.')
       await loadTeamData(selectedTeam)
     } catch (err) {
-      notify(err.message, true)
+      notify(err.message || 'Unable to delete post.', true)
     }
   }
 
@@ -392,7 +501,8 @@ function Dashboard({ session }) {
   )
 
   const totalExpenses = expenses.reduce(
-    (total, item) => total + Number(item.amount || 0), 0
+    (total, item) => total + Number(item.amount || 0),
+    0
   )
 
   const playedMatches = matches.filter(
@@ -437,6 +547,7 @@ function Dashboard({ session }) {
                 <h2>Upcoming Matches</h2>
                 <CalendarDays />
               </div>
+
               {upcomingMatches.slice(0, 4).map(match => (
                 <div className="match-row" key={match.id}>
                   <div>
@@ -446,7 +557,11 @@ function Dashboard({ session }) {
                   <span>{new Date(match.match_date).toLocaleDateString()}</span>
                 </div>
               ))}
-              {!upcomingMatches.length && <Empty>No upcoming matches yet.</Empty>}
+
+              {!upcomingMatches.length && (
+                <Empty>No upcoming matches yet.</Empty>
+              )}
+
               <AppButton variant="text-button" onClick={() => setActivePage('Matches')}>
                 View matches
               </AppButton>
@@ -457,13 +572,18 @@ function Dashboard({ session }) {
                 <h2>Recent Team Posts</h2>
                 <Activity />
               </div>
+
               {posts.slice(0, 4).map(post => (
                 <div className="post-preview" key={post.id}>
                   <strong>{post.title}</strong>
                   <p>{post.content}</p>
                 </div>
               ))}
-              {!posts.length && <Empty>Your team activity will appear here.</Empty>}
+
+              {!posts.length && (
+                <Empty>Your team activity will appear here.</Empty>
+              )}
+
               <AppButton variant="text-button" onClick={() => setActivePage('Messages')}>
                 Open community
               </AppButton>
@@ -471,11 +591,20 @@ function Dashboard({ session }) {
           </section>
 
           <section className="panel">
-            <div className="panel-heading"><h2>Quick Actions</h2><TrendingUp /></div>
+            <div className="panel-heading">
+              <h2>Quick Actions</h2>
+              <TrendingUp />
+            </div>
             <div className="quick-actions">
-              <AppButton onClick={() => setActivePage('Players')}><Plus size={17} /> Players</AppButton>
-              <AppButton onClick={() => setActivePage('Matches')}><CalendarDays size={17} /> Matches</AppButton>
-              <AppButton onClick={() => setActivePage('Teams')}><Trophy size={17} /> Teams</AppButton>
+              <AppButton onClick={() => setActivePage('Players')}>
+                <Plus size={17} /> Players
+              </AppButton>
+              <AppButton onClick={() => setActivePage('Matches')}>
+                <CalendarDays size={17} /> Matches
+              </AppButton>
+              <AppButton onClick={() => setActivePage('Teams')}>
+                <Trophy size={17} /> Teams
+              </AppButton>
             </div>
           </section>
         </>
@@ -486,7 +615,11 @@ function Dashboard({ session }) {
       return (
         <section className="page-grid">
           <article className="panel">
-            <div className="panel-heading"><h2>Create a Team</h2><Plus /></div>
+            <div className="panel-heading">
+              <h2>Create a Team</h2>
+              <Plus />
+            </div>
+
             <form onSubmit={createTeam} className="app-form">
               <Field label="Team name">
                 <input name="team_name" placeholder="Enter team name" required />
@@ -499,10 +632,16 @@ function Dashboard({ session }) {
               </AppButton>
             </form>
           </article>
+
           <article className="panel">
-            <div className="panel-heading"><h2>My Teams</h2><Trophy /></div>
+            <div className="panel-heading">
+              <h2>My Teams</h2>
+              <Trophy />
+            </div>
+
             {teams.length ? teams.map(team => (
               <button
+                type="button"
                 className={`team-card ${selectedTeam === team.id ? 'selected' : ''}`}
                 key={team.id}
                 onClick={() => changeTeam(team.id)}
@@ -512,9 +651,13 @@ function Dashboard({ session }) {
                   <strong>{team.team_name}</strong>
                   <small>{team.role || 'Member'} · {team.description || 'Cricket team'}</small>
                 </span>
-                {selectedTeam === team.id && <span className="selected-label">Selected</span>}
+                {selectedTeam === team.id && (
+                  <span className="selected-label">Selected</span>
+                )}
               </button>
-            )) : <Empty>You haven't joined or created a team yet.</Empty>}
+            )) : (
+              <Empty>You haven't joined or created a team yet.</Empty>
+            )}
           </article>
         </section>
       )
@@ -525,18 +668,28 @@ function Dashboard({ session }) {
         <>
           <article className="panel">
             <div className="panel-heading">
-              <h2>Team Players</h2><Users />
+              <h2>Team Players</h2>
+              <Users />
             </div>
+
             <div className="toolbar">
               <div className="search-box">
                 <Search size={17} />
-                <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search players..." />
+                <input
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  placeholder="Search players..."
+                />
               </div>
               <span>{players.length} players</span>
             </div>
+
             {isAdmin && (
               <form onSubmit={addPlayer} className="app-form form-grid">
-                <Field label="Player name"><input name="player_name" placeholder="Full name" required /></Field>
+                <Field label="Player name">
+                  <input name="player_name" placeholder="Full name" required />
+                </Field>
+
                 <Field label="Player role">
                   <select name="player_role">
                     <option value="Batsman">Batsman</option>
@@ -545,19 +698,28 @@ function Dashboard({ session }) {
                     <option value="Wicket-keeper">Wicket-keeper</option>
                   </select>
                 </Field>
+
                 <Field label="Batting style">
                   <select name="batting_style">
                     <option value="">Not specified</option>
-                    <option>Right-hand</option><option>Left-hand</option>
+                    <option>Right-hand</option>
+                    <option>Left-hand</option>
                   </select>
                 </Field>
+
                 <Field label="Bowling style">
                   <input name="bowling_style" placeholder="e.g. Right-arm fast" />
                 </Field>
+
                 <Field label="Jersey number">
                   <input name="jersey_number" type="number" min="1" max="999" placeholder="Optional" />
                 </Field>
-                <div className="form-action"><AppButton type="submit" disabled={saving}><Plus size={17} /> Add Player</AppButton></div>
+
+                <div className="form-action">
+                  <AppButton type="submit" disabled={saving}>
+                    <Plus size={17} /> Add Player
+                  </AppButton>
+                </div>
               </form>
             )}
           </article>
@@ -565,20 +727,31 @@ function Dashboard({ session }) {
           <section className="player-grid">
             {filteredPlayers.map(player => (
               <article className="player-card" key={player.id}>
-                <div className="player-avatar">{player.player_name?.charAt(0)?.toUpperCase()}</div>
+                <div className="player-avatar">
+                  {player.player_name?.charAt(0)?.toUpperCase()}
+                </div>
                 <div className="player-info">
                   <strong>{player.player_name}</strong>
                   <span>{player.player_role || 'Player'}</span>
-                  <small>{player.batting_style || 'Batting N/A'} · {player.bowling_style || 'Bowling N/A'}</small>
+                  <small>
+                    {player.batting_style || 'Batting N/A'} · {player.bowling_style || 'Bowling N/A'}
+                  </small>
                 </div>
                 {isAdmin && (
-                  <button className="icon-button danger" onClick={() => deletePlayer(player.id)} aria-label="Delete player">
+                  <button
+                    className="icon-button danger"
+                    onClick={() => deletePlayer(player.id)}
+                    aria-label="Delete player"
+                  >
                     <Trash2 size={17} />
                   </button>
                 )}
               </article>
             ))}
-            {!filteredPlayers.length && <Empty>No players found for this team.</Empty>}
+
+            {!filteredPlayers.length && (
+              <Empty>No players found for this team.</Empty>
+            )}
           </section>
         </>
       )
@@ -589,44 +762,88 @@ function Dashboard({ session }) {
         <>
           {isAdmin && (
             <article className="panel">
-              <div className="panel-heading"><h2>Create Match</h2><Plus /></div>
+              <div className="panel-heading">
+                <h2>Create Match</h2>
+                <Plus />
+              </div>
+
               <form onSubmit={createMatch} className="app-form form-grid">
-                <Field label="Opponent"><input name="opponent_name" placeholder="Opponent team" required /></Field>
-                <Field label="Date and time"><input name="match_date" type="datetime-local" required /></Field>
-                <Field label="Venue"><input name="venue" placeholder="Ground / stadium" /></Field>
+                <Field label="Opponent">
+                  <input name="opponent_name" placeholder="Opponent team" required />
+                </Field>
+
+                <Field label="Date and time">
+                  <input name="match_date" type="datetime-local" required />
+                </Field>
+
+                <Field label="Venue">
+                  <input name="venue" placeholder="Ground / stadium" />
+                </Field>
+
                 <Field label="Format">
                   <select name="match_format">
-                    <option value="T20">T20</option><option value="ODI">ODI</option>
-                    <option value="Test">Test</option><option value="T10">T10</option>
+                    <option value="T20">T20</option>
+                    <option value="ODI">ODI</option>
+                    <option value="Test">Test</option>
+                    <option value="T10">T10</option>
                     <option value="Other">Other</option>
                   </select>
                 </Field>
-                <div className="form-action"><AppButton type="submit" disabled={saving}><Plus size={17} /> Create Match</AppButton></div>
+
+                <div className="form-action">
+                  <AppButton type="submit" disabled={saving}>
+                    <Plus size={17} /> Create Match
+                  </AppButton>
+                </div>
               </form>
             </article>
           )}
+
           <article className="panel">
-            <div className="panel-heading"><h2>Team Matches</h2><CalendarDays /></div>
+            <div className="panel-heading">
+              <h2>Team Matches</h2>
+              <CalendarDays />
+            </div>
+
             {matches.map(match => (
               <div className="match-card" key={match.id}>
                 <div className="match-date">
-                  <strong>{new Date(match.match_date).toLocaleDateString('en-IN', { day: '2-digit' })}</strong>
-                  <span>{new Date(match.match_date).toLocaleDateString('en-IN', { month: 'short' })}</span>
+                  <strong>
+                    {new Date(match.match_date).toLocaleDateString('en-IN', { day: '2-digit' })}
+                  </strong>
+                  <span>
+                    {new Date(match.match_date).toLocaleDateString('en-IN', { month: 'short' })}
+                  </span>
                 </div>
+
                 <div className="match-details">
-                  <strong>{currentTeam?.team_name || 'My Team'} vs {match.opponent_name}</strong>
+                  <strong>
+                    {currentTeam?.team_name || 'My Team'} vs {match.opponent_name}
+                  </strong>
                   <p><MapPin size={14} /> {match.venue || 'Venue not specified'}</p>
                   <small>{match.match_format} · {match.status}</small>
                 </div>
+
                 <div className="match-result">
                   {match.status === 'completed'
                     ? `${match.team_score ?? 0} - ${match.opponent_score ?? 0}`
                     : 'Scheduled'}
                 </div>
-                {isAdmin && <button className="icon-button danger" onClick={() => deleteMatch(match.id)}><Trash2 size={17} /></button>}
+
+                {isAdmin && (
+                  <button
+                    className="icon-button danger"
+                    onClick={() => deleteMatch(match.id)}
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                )}
               </div>
             ))}
-            {!matches.length && <Empty>No matches scheduled yet.</Empty>}
+
+            {!matches.length && (
+              <Empty>No matches scheduled yet.</Empty>
+            )}
           </article>
         </>
       )
@@ -641,17 +858,29 @@ function Dashboard({ session }) {
               <h2>₹{totalExpenses.toLocaleString('en-IN')}</h2>
               <p>Total Team Expenses</p>
             </article>
+
             <article className="stat-card">
               <div className="stat-icon"><Activity /></div>
               <h2>{expenses.length}</h2>
               <p>Expense Records</p>
             </article>
           </section>
+
           <article className="panel">
-            <div className="panel-heading"><h2>Add Expense</h2><Plus /></div>
+            <div className="panel-heading">
+              <h2>Add Expense</h2>
+              <Plus />
+            </div>
+
             <form onSubmit={addExpense} className="app-form form-grid">
-              <Field label="Description"><input name="description" placeholder="e.g. Ground booking" required /></Field>
-              <Field label="Amount (₹)"><input name="amount" type="number" min="1" step="0.01" required /></Field>
+              <Field label="Description">
+                <input name="description" placeholder="e.g. Ground booking" required />
+              </Field>
+
+              <Field label="Amount (₹)">
+                <input name="amount" type="number" min="1" step="0.01" required />
+              </Field>
+
               <Field label="Category">
                 <select name="category">
                   <option value="Ground">Ground</option>
@@ -661,20 +890,53 @@ function Dashboard({ session }) {
                   <option value="Other">Other</option>
                 </select>
               </Field>
-              <Field label="Date"><input name="expense_date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required /></Field>
-              <div className="form-action"><AppButton type="submit" disabled={saving}><Plus size={17} /> Record Expense</AppButton></div>
+
+              <Field label="Date">
+                <input
+                  name="expense_date"
+                  type="date"
+                  defaultValue={new Date().toISOString().slice(0, 10)}
+                  required
+                />
+              </Field>
+
+              <div className="form-action">
+                <AppButton type="submit" disabled={saving}>
+                  <Plus size={17} /> Record Expense
+                </AppButton>
+              </div>
             </form>
           </article>
+
           <article className="panel">
-            <div className="panel-heading"><h2>Expense History</h2><Wallet /></div>
+            <div className="panel-heading">
+              <h2>Expense History</h2>
+              <Wallet />
+            </div>
+
             {expenses.map(item => (
               <div className="expense-row" key={item.id}>
-                <div><strong>{item.description}</strong><small>{item.category} · {item.expense_date}</small></div>
+                <div>
+                  <strong>{item.description}</strong>
+                  <small>{item.category} · {item.expense_date}</small>
+                </div>
+
                 <strong>₹{Number(item.amount).toLocaleString('en-IN')}</strong>
-                {isAdmin && <button className="icon-button danger" onClick={() => deleteExpense(item.id)}><Trash2 size={16} /></button>}
+
+                {isAdmin && (
+                  <button
+                    className="icon-button danger"
+                    onClick={() => deleteExpense(item.id)}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                )}
               </div>
             ))}
-            {!expenses.length && <Empty>No expenses recorded yet.</Empty>}
+
+            {!expenses.length && (
+              <Empty>No expenses recorded yet.</Empty>
+            )}
           </article>
         </>
       )
@@ -684,27 +946,60 @@ function Dashboard({ session }) {
       return (
         <>
           <article className="panel">
-            <div className="panel-heading"><h2>Team Community</h2><MessageCircle /></div>
+            <div className="panel-heading">
+              <h2>Team Community</h2>
+              <MessageCircle />
+            </div>
+
             <form onSubmit={addPost} className="app-form">
-              <Field label="Post title"><input name="title" placeholder="Announcement title" required /></Field>
-              <Field label="Message"><textarea name="content" rows="4" placeholder="Write an update for your team..." required /></Field>
-              <AppButton type="submit" disabled={saving}>Publish Post</AppButton>
+              <Field label="Post title">
+                <input name="title" placeholder="Announcement title" required />
+              </Field>
+
+              <Field label="Message">
+                <textarea
+                  name="content"
+                  rows="4"
+                  placeholder="Write an update for your team..."
+                  required
+                />
+              </Field>
+
+              <AppButton type="submit" disabled={saving}>
+                Publish Post
+              </AppButton>
             </form>
           </article>
+
           <article className="panel">
-            <div className="panel-heading"><h2>Team Posts</h2><Activity /></div>
+            <div className="panel-heading">
+              <h2>Team Posts</h2>
+              <Activity />
+            </div>
+
             {posts.map(post => (
               <div className="community-post" key={post.id}>
                 <div className="post-heading">
                   <strong>{post.title}</strong>
-                  {(post.author_id === userId || isAdmin) &&
-                    <button className="icon-button danger" onClick={() => deletePost(post.id, post.author_id)}><Trash2 size={16} /></button>}
+
+                  {(post.author_id === userId || isAdmin) && (
+                    <button
+                      className="icon-button danger"
+                      onClick={() => deletePost(post.id, post.author_id)}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  )}
                 </div>
+
                 <p>{post.content}</p>
                 <small>{new Date(post.created_at).toLocaleString()}</small>
               </div>
             ))}
-            {!posts.length && <Empty>No posts yet. Start the conversation!</Empty>}
+
+            {!posts.length && (
+              <Empty>No posts yet. Start the conversation!</Empty>
+            )}
           </article>
         </>
       )
@@ -713,18 +1008,39 @@ function Dashboard({ session }) {
     if (activePage === 'Settings') {
       return (
         <article className="panel">
-          <div className="panel-heading"><h2>Account Settings</h2><Settings /></div>
+          <div className="panel-heading">
+            <h2>Account Settings</h2>
+            <Settings />
+          </div>
+
           <div className="profile-summary">
-            <div className="large-avatar">{(profile?.full_name || session.user.email || 'C').charAt(0).toUpperCase()}</div>
+            <div className="large-avatar">
+              {(profile?.full_name || session.user.email || 'C').charAt(0).toUpperCase()}
+            </div>
             <div>
               <h2>{profile?.full_name || 'CrickZone User'}</h2>
               <p>{session.user.email}</p>
             </div>
           </div>
-          <div className="settings-row"><span>Account email</span><strong>{session.user.email}</strong></div>
-          <div className="settings-row"><span>Current team</span><strong>{currentTeam?.team_name || 'No team selected'}</strong></div>
-          <div className="settings-row"><span>Team role</span><strong>{currentTeam?.role || 'Not a member'}</strong></div>
-          <AppButton variant="danger-button" onClick={logout}><LogOut size={17} /> Sign out</AppButton>
+
+          <div className="settings-row">
+            <span>Account email</span>
+            <strong>{session.user.email}</strong>
+          </div>
+
+          <div className="settings-row">
+            <span>Current team</span>
+            <strong>{currentTeam?.team_name || 'No team selected'}</strong>
+          </div>
+
+          <div className="settings-row">
+            <span>Team role</span>
+            <strong>{currentTeam?.role || 'Not a member'}</strong>
+          </div>
+
+          <AppButton variant="danger-button" onClick={logout}>
+            <LogOut size={17} /> Sign out
+          </AppButton>
         </article>
       )
     }
@@ -734,25 +1050,44 @@ function Dashboard({ session }) {
 
   return (
     <div className="app-shell">
-      {mobileMenu && <button className="mobile-overlay" onClick={() => setMobileMenu(false)} aria-label="Close menu" />}
+      {mobileMenu && (
+        <button
+          className="mobile-overlay"
+          onClick={() => setMobileMenu(false)}
+          aria-label="Close menu"
+        />
+      )}
+
       <aside className={`sidebar ${mobileMenu ? 'sidebar-open' : ''}`}>
         <div className="brand">
           <Trophy size={27} />
           <span>CRICKZONE</span>
-          <button className="mobile-close" onClick={() => setMobileMenu(false)}><X /></button>
+          <button
+            className="mobile-close"
+            onClick={() => setMobileMenu(false)}
+          >
+            <X />
+          </button>
         </div>
 
         <p className="nav-heading">MAIN MENU</p>
+
         <nav className="sidebar-nav">
           {navigation.map(item => {
             const Icon = item.icon
+
             return (
               <button
                 key={item.name}
                 className={`nav-link ${activePage === item.name ? 'active' : ''}`}
-                onClick={() => { setActivePage(item.name); setMobileMenu(false); setSearch('') }}
+                onClick={() => {
+                  setActivePage(item.name)
+                  setMobileMenu(false)
+                  setSearch('')
+                }}
               >
-                <Icon size={19} /> <span>{item.name}</span>
+                <Icon size={19} />
+                <span>{item.name}</span>
               </button>
             )
           })}
@@ -760,40 +1095,95 @@ function Dashboard({ session }) {
 
         <div className="sidebar-bottom">
           <div className="sidebar-user">
-            <div className="avatar">{(profile?.full_name || 'C').charAt(0).toUpperCase()}</div>
-            <div><strong>{profile?.full_name || 'CrickZone User'}</strong><small>Player account</small></div>
+            <div className="avatar">
+              {(profile?.full_name || 'C').charAt(0).toUpperCase()}
+            </div>
+
+            <div>
+              <strong>{profile?.full_name || 'CrickZone User'}</strong>
+              <small>Player account</small>
+            </div>
           </div>
-          <button className="logout-button" onClick={logout}><LogOut size={18} /> Logout</button>
+
+          <button className="logout-button" onClick={logout}>
+            <LogOut size={18} /> Logout
+          </button>
         </div>
       </aside>
 
       <main className="main-area">
         <header className="topbar">
           <div className="top-left">
-            <button className="menu-toggle" onClick={() => setMobileMenu(true)}><Menu /></button>
-            <div><h2>{activePage}</h2><p>Welcome to your cricket community</p></div>
+            <button
+              className="menu-toggle"
+              onClick={() => setMobileMenu(true)}
+            >
+              <Menu />
+            </button>
+
+            <div>
+              <h2>{activePage}</h2>
+              <p>Welcome to your cricket community</p>
+            </div>
           </div>
+
           <div className="topbar-right">
             {teams.length > 0 && (
               <label className="team-select-wrap">
                 <Trophy size={16} />
-                <select value={selectedTeam} onChange={e => changeTeam(e.target.value)}>
-                  {teams.map(team => <option key={team.id} value={team.id}>{team.team_name}</option>)}
+
+                <select
+                  value={selectedTeam}
+                  onChange={e => changeTeam(e.target.value)}
+                >
+                  {teams.map(team => (
+                    <option key={team.id} value={team.id}>
+                      {team.team_name}
+                    </option>
+                  ))}
                 </select>
+
                 <ChevronDown size={15} />
               </label>
             )}
-            <button className="icon-button" onClick={loadData} title="Refresh data"><RefreshCw size={18} /></button>
-            <div className="avatar">{(profile?.full_name || 'C').charAt(0).toUpperCase()}</div>
+
+            <button
+              className="icon-button"
+              onClick={loadData}
+              title="Refresh data"
+            >
+              <RefreshCw size={18} />
+            </button>
+
+            <div className="avatar">
+              {(profile?.full_name || 'C').charAt(0).toUpperCase()}
+            </div>
           </div>
         </header>
 
         <div className="page-content">
-          {message && <div className="notice success-notice">{message}<button onClick={() => setMessage('')}>×</button></div>}
-          {error && <div className="notice error-notice">{error}<button onClick={() => setError('')}>×</button></div>}
-          {loading ? <div className="loading-state">Loading CrickZone...</div> : pageContent()}
+          {message && (
+            <div className="notice success-notice">
+              {message}
+              <button onClick={() => setMessage('')}>×</button>
+            </div>
+          )}
+
+          {error && (
+            <div className="notice error-notice">
+              {error}
+              <button onClick={() => setError('')}>×</button>
+            </div>
+          )}
+
+          {loading
+            ? <div className="loading-state">Loading CrickZone...</div>
+            : pageContent()}
         </div>
-        <footer className="footer">CRICKZONE · PLAY TOGETHER</footer>
+
+        <footer className="footer">
+          CRICKZONE · PLAY TOGETHER
+        </footer>
       </main>
     </div>
   )
@@ -810,7 +1200,9 @@ export default function App() {
     async function initializeAuth() {
       try {
         const { data, error } = await supabase.auth.getSession()
+
         if (error) throw error
+
         if (mounted) setSession(data.session)
       } catch (err) {
         if (mounted) setAuthError(err.message)
@@ -821,10 +1213,11 @@ export default function App() {
 
     initializeAuth()
 
-    const { data: { subscription } } =
-      supabase.auth.onAuthStateChange((_event, newSession) => {
-        if (mounted) setSession(newSession)
-      })
+    const {
+      data: { subscription }
+    } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      if (mounted) setSession(newSession)
+    })
 
     return () => {
       mounted = false
@@ -841,10 +1234,14 @@ export default function App() {
       <div className="loading-screen">
         <h2>Authentication error</h2>
         <p>{authError}</p>
-        <button onClick={() => window.location.reload()}>Retry</button>
+        <button onClick={() => window.location.reload()}>
+          Retry
+        </button>
       </div>
     )
   }
 
-  return session ? <Dashboard session={session} /> : <Auth />
+  return session
+    ? <Dashboard session={session} />
+    : <Auth />
 }
