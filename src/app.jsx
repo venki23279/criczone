@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import Auth from './auth'
-import LiveScoring from './livescore'
+import LiveScoring from './livescoring'
 import {
   LayoutDashboard, Users, CalendarDays, Trophy, Wallet,
   MessageCircle, Bell, Search, Menu, X, MapPin, Clock3,
