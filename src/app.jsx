@@ -1,19 +1,21 @@
-
 import React, { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import Auth from './auth'
 import LiveScoring from './livescoring'
 import Analysis from './analysis'
+import AIAnalysis from './aianalysis'
+
 import {
   LayoutDashboard, Users, CalendarDays, Trophy, Wallet,
   MessageCircle, Search, Menu, X, MapPin,
   TrendingUp, Activity, Settings, LogOut, Plus,
-  Trash2, RefreshCw, ChevronDown, UserRound
+  Trash2, RefreshCw, ChevronDown, UserRound, Brain
 } from 'lucide-react'
 
 const navigation = [
   { name: 'Dashboard', icon: LayoutDashboard },
   { name: 'Analysis', icon: TrendingUp },
+  { name: 'AI Assistant', icon: Brain },
   { name: 'Teams', icon: Trophy },
   { name: 'Players', icon: Users },
   { name: 'Matches', icon: CalendarDays },
@@ -100,9 +102,7 @@ function Dashboard({ session }) {
     setError(isError ? text : '')
   }
 
-  // --------------------------------------------------
   // LOAD TEAM DATA
-  // --------------------------------------------------
 
   async function loadTeamData(teamId) {
     if (!teamId) {
@@ -272,9 +272,7 @@ function Dashboard({ session }) {
     await supabase.auth.signOut()
   }
 
-  // --------------------------------------------------
   // PROFILE
-  // --------------------------------------------------
 
   async function saveProfile(e) {
     e.preventDefault()
@@ -313,9 +311,7 @@ function Dashboard({ session }) {
     }
   }
 
-  // --------------------------------------------------
   // TEAMS
-  // --------------------------------------------------
 
   async function createTeam(e) {
     e.preventDefault()
@@ -356,9 +352,7 @@ function Dashboard({ session }) {
     }
   }
 
-  // --------------------------------------------------
   // PLAYERS
-  // --------------------------------------------------
 
   async function addPlayer(e) {
     e.preventDefault()
@@ -410,9 +404,7 @@ function Dashboard({ session }) {
     }
   }
 
-  // --------------------------------------------------
   // LINK PLAYER ACCOUNT
-  // --------------------------------------------------
 
   async function linkPlayerAccount(player) {
     if (!isAdmin) {
@@ -441,7 +433,7 @@ function Dashboard({ session }) {
           body: {
             player_id: player.id,
             team_id: selectedTeam,
-            email: email
+            email
           }
         }
       )
@@ -492,9 +484,7 @@ function Dashboard({ session }) {
     }
   }
 
-  // --------------------------------------------------
   // MATCHES
-  // --------------------------------------------------
 
   async function createMatch(e) {
     e.preventDefault()
@@ -641,9 +631,7 @@ function Dashboard({ session }) {
     }
   }
 
-  // --------------------------------------------------
   // WALLET
-  // --------------------------------------------------
 
   async function addExpense(e) {
     e.preventDefault()
@@ -711,9 +699,7 @@ function Dashboard({ session }) {
     }
   }
 
-  // --------------------------------------------------
   // TEAM POSTS
-  // --------------------------------------------------
 
   async function addPost(e) {
     e.preventDefault()
@@ -777,9 +763,7 @@ function Dashboard({ session }) {
     }
   }
 
-  // --------------------------------------------------
   // DASHBOARD CALCULATIONS
-  // --------------------------------------------------
 
   const filteredPlayers = players.filter(player =>
     player.player_name?.toLowerCase().includes(search.toLowerCase())
@@ -798,9 +782,7 @@ function Dashboard({ session }) {
     match => match.status === 'upcoming'
   )
 
-  // --------------------------------------------------
   // PAGE CONTENT
-  // --------------------------------------------------
 
   function pageContent() {
     if (activePage === 'Dashboard') {
@@ -904,14 +886,21 @@ function Dashboard({ session }) {
               <AppButton onClick={() => setActivePage('Players')}>
                 <Plus size={17} /> Players
               </AppButton>
+
               <AppButton onClick={() => setActivePage('Matches')}>
                 <CalendarDays size={17} /> Matches
               </AppButton>
+
               <AppButton onClick={() => setActivePage('Teams')}>
                 <Trophy size={17} /> Teams
               </AppButton>
+
               <AppButton onClick={() => setActivePage('Analysis')}>
                 <TrendingUp size={17} /> Analysis
+              </AppButton>
+
+              <AppButton onClick={() => setActivePage('AI Assistant')}>
+                <Brain size={17} /> AI Assistant
               </AppButton>
             </div>
           </section>
@@ -919,9 +908,7 @@ function Dashboard({ session }) {
       )
     }
 
-    // --------------------------------------------------
     // ANALYSIS PAGE
-    // --------------------------------------------------
 
     if (activePage === 'Analysis') {
       return (
@@ -933,9 +920,17 @@ function Dashboard({ session }) {
       )
     }
 
-    // --------------------------------------------------
+    // AI ASSISTANT PAGE
+
+    if (activePage === 'AI Assistant') {
+      return (
+        <AIAnalysis
+          team={currentTeam}
+        />
+      )
+    }
+
     // TEAMS PAGE
-    // --------------------------------------------------
 
     if (activePage === 'Teams') {
       return (
@@ -1003,9 +998,7 @@ function Dashboard({ session }) {
       )
     }
 
-    // --------------------------------------------------
     // PLAYERS PAGE
-    // --------------------------------------------------
 
     if (activePage === 'Players') {
       return (
@@ -1204,9 +1197,7 @@ function Dashboard({ session }) {
       )
     }
 
-    // --------------------------------------------------
     // MATCHES PAGE
-    // --------------------------------------------------
 
     if (activePage === 'Matches') {
       if (scoringMatch) {
@@ -1518,9 +1509,7 @@ function Dashboard({ session }) {
       )
     }
 
-    // --------------------------------------------------
     // WALLET PAGE
-    // --------------------------------------------------
 
     if (activePage === 'Wallet') {
       return (
@@ -1627,9 +1616,7 @@ function Dashboard({ session }) {
       )
     }
 
-    // --------------------------------------------------
     // MESSAGES PAGE
-    // --------------------------------------------------
 
     if (activePage === 'Messages') {
       return (
@@ -1698,9 +1685,7 @@ function Dashboard({ session }) {
       )
     }
 
-    // --------------------------------------------------
     // PROFILE PAGE
-    // --------------------------------------------------
 
     if (activePage === 'Profile') {
       return (
@@ -1761,9 +1746,7 @@ function Dashboard({ session }) {
       )
     }
 
-    // --------------------------------------------------
     // SETTINGS PAGE
-    // --------------------------------------------------
 
     if (activePage === 'Settings') {
       return (
@@ -1813,9 +1796,7 @@ function Dashboard({ session }) {
     return <Empty>Section not found.</Empty>
   }
 
-  // --------------------------------------------------
   // MAIN LAYOUT
-  // --------------------------------------------------
 
   return (
     <div className="app-shell">
@@ -1964,9 +1945,7 @@ function Dashboard({ session }) {
   )
 }
 
-// --------------------------------------------------
 // AUTHENTICATION
-// --------------------------------------------------
 
 export default function App() {
   const [session, setSession] = useState(null)
