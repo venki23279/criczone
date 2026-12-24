@@ -332,8 +332,11 @@ export function getTeamStrengths(players = [], matches = [], stats = []) {
 // 5. AI-GENERATED MATCH REPORT
 // --------------------------------------
 
+
 export function generateMatchReport(match, stats = [], players = []) {
-  if (!match) return "Select a match to generate a report.";
+  if (!match) {
+    return "Select a match to generate a report.";
+  }
 
   const records = stats.filter(
     (s) => s.match_id === match.id
@@ -344,44 +347,81 @@ export function generateMatchReport(match, stats = [], players = []) {
   }
 
   const runs = records.reduce(
-    (sum, s) => sum + Number(s.runs || 0), 0
+    (sum, s) => sum + Number(s.runs || 0),
+    0
   );
 
   const wickets = records.reduce(
-    (sum, s) => sum + Number(s.wickets || 0), 0
+    (sum, s) => sum + Number(s.wickets || 0),
+    0
   );
 
-  const top = [...records].sort(
+  const topBatter = [...records].sort(
     (a, b) => Number(b.runs || 0) - Number(a.runs || 0)
   )[0];
 
-  const topPlayer = players.find(
-    (p) => p.id === top?.player_id
-  );
-
-  const bowler = [...records].sort(
+  const topBowler = [...records].sort(
     (a, b) => Number(b.wickets || 0) - Number(a.wickets || 0)
   )[0];
 
-  const topBowler = players.find(
-    (p) => p.id === bowler?.player_id
+  const batter = players.find(
+    (p) => p.id === topBatter?.player_id
   );
 
+  const bowler = players.find(
+    (p) => p.id === topBowler?.player_id
+  );
+
+  const matchName =
+    match.opponent_name ||
+    match.opponent ||
+    match.match_name ||
+    "CrickZone Match";
+
+  const matchDate = match.match_date
+    ? new Date(match.match_date).toLocaleDateString()
+    : "Not recorded";
+
   return [
-    `MATCH REPORT: ${match.opponent || match.match_name || "CrickZone Match"}`,
+    "CRICKZONE - MATCH PERFORMANCE REPORT",
+    "====================================",
     "",
-    `Match status: ${match.status || "Not specified"}`,
+    `Opponent: ${matchName}`,
+    `Date: ${matchDate}`,
+    `Venue: ${match.venue || "Not recorded"}`,
+    `Format: ${match.match_format || "Not specified"}`,
+    `Status: ${match.status || "Not specified"}`,
     `Result: ${match.result || "Not recorded"}`,
     "",
-    `Recorded player runs: ${runs}`,
-    `Recorded player wickets: ${wickets}`,
+    "TEAM PERFORMANCE",
+    "----------------",
+    `Recorded Player Runs: ${runs}`,
+    `Recorded Player Wickets: ${wickets}`,
+    `Players with Statistics: ${
+      new Set(records.map((s) => s.player_id)).size
+    }`,
     "",
-    `Top recorded batter: ${topPlayer?.player_name || "Unknown"} (${top.runs || 0} runs).`,
-    `Top recorded bowler: ${topBowler?.player_name || "Unknown"} (${bowler.wickets || 0} wickets).`,
+    "TOP PERFORMERS",
+    "--------------",
+    `Top Batter: ${batter?.player_name || "Unknown"}`,
+    `Runs Scored: ${topBatter?.runs || 0}`,
     "",
-    "This report is generated from available player match statistics. It does not assume missing team totals or match events.",
+    `Top Bowler: ${bowler?.player_name || "Unknown"}`,
+    `Wickets Taken: ${topBowler?.wickets || 0}`,
+    "",
+    "ANALYSIS",
+    "--------",
+    `${batter?.player_name || "The leading batter"} ${
+      topBatter?.runs || 0
+    } runs in the recorded player statistics.`,
+    `${bowler?.player_name || "The leading bowler"} took ${
+      topBowler?.wickets || 0
+    } wickets in the recorded player statistics.`,
+    "",
+    "Note: This report is generated from available player match statistics. Recorded player totals may not equal the official team score.",
   ].join("\n");
 }
+
 
 // --------------------------------------
 // 6. PLAYER COMPARISON
