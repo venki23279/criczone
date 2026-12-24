@@ -115,9 +115,9 @@ function getMatchName(match) {
   if (!match) return "Match";
 
   return (
+    match.opponent_name ||
     match.match_name ||
     match.opponent ||
-    match.team_name ||
     "CrickZone Match"
   );
 }
