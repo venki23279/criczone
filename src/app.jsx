@@ -1,3 +1,4 @@
+
 import React, { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import Auth from './auth'
@@ -60,6 +61,7 @@ function Empty({ children }) {
 function Dashboard({ session }) {
   const [activePage, setActivePage] = useState('Dashboard')
   const [mobileMenu, setMobileMenu] = useState(false)
+  const [showProfileMenu, setShowProfileMenu] = useState(false)
 
   const [profile, setProfile] = useState(null)
   const [teams, setTeams] = useState([])
@@ -269,6 +271,7 @@ function Dashboard({ session }) {
   }
 
   async function logout() {
+    setShowProfileMenu(false)
     await supabase.auth.signOut()
   }
 
@@ -408,10 +411,7 @@ function Dashboard({ session }) {
 
   async function linkPlayerAccount(player) {
     if (!isAdmin) {
-      return notify(
-        'Only team administrators can link accounts.',
-        true
-      )
+      return notify('Only team administrators can link accounts.', true)
     }
 
     if (!linkAccountEmail.trim()) {
@@ -444,9 +444,7 @@ function Dashboard({ session }) {
         )
       }
 
-      if (data?.error) {
-        throw new Error(data.error)
-      }
+      if (data?.error) throw new Error(data.error)
 
       if (!data?.success) {
         throw new Error('Unable to confirm account linking.')
@@ -536,9 +534,7 @@ function Dashboard({ session }) {
   }
 
   function getMatchAvailability(matchId) {
-    return availability.filter(
-      item => item.match_id === matchId
-    )
+    return availability.filter(item => item.match_id === matchId)
   }
 
   function getMyAvailability(matchId) {
@@ -908,8 +904,6 @@ function Dashboard({ session }) {
       )
     }
 
-    // ANALYSIS PAGE
-
     if (activePage === 'Analysis') {
       return (
         <Analysis
@@ -920,17 +914,9 @@ function Dashboard({ session }) {
       )
     }
 
-    // AI ASSISTANT PAGE
-
     if (activePage === 'AI Assistant') {
-      return (
-        <AIAnalysis
-          team={currentTeam}
-        />
-      )
+      return <AIAnalysis team={currentTeam} />
     }
-
-    // TEAMS PAGE
 
     if (activePage === 'Teams') {
       return (
@@ -943,11 +929,7 @@ function Dashboard({ session }) {
 
             <form onSubmit={createTeam} className="app-form">
               <Field label="Team name">
-                <input
-                  name="team_name"
-                  placeholder="Enter team name"
-                  required
-                />
+                <input name="team_name" placeholder="Enter team name" required />
               </Field>
 
               <Field label="Description">
@@ -978,14 +960,12 @@ function Dashboard({ session }) {
                 onClick={() => changeTeam(team.id)}
               >
                 <span className="team-emblem"><Trophy /></span>
-
                 <span className="team-details">
                   <strong>{team.team_name}</strong>
                   <small>
                     {team.role || 'Member'} · {team.description || 'Cricket team'}
                   </small>
                 </span>
-
                 {selectedTeam === team.id && (
                   <span className="selected-label">Selected</span>
                 )}
@@ -997,8 +977,6 @@ function Dashboard({ session }) {
         </section>
       )
     }
-
-    // PLAYERS PAGE
 
     if (activePage === 'Players') {
       return (
@@ -1018,18 +996,13 @@ function Dashboard({ session }) {
                   placeholder="Search players..."
                 />
               </div>
-
               <span>{players.length} players</span>
             </div>
 
             {isAdmin && (
               <form onSubmit={addPlayer} className="app-form form-grid">
                 <Field label="Player name">
-                  <input
-                    name="player_name"
-                    placeholder="Full name"
-                    required
-                  />
+                  <input name="player_name" placeholder="Full name" required />
                 </Field>
 
                 <Field label="Player role">
@@ -1050,10 +1023,7 @@ function Dashboard({ session }) {
                 </Field>
 
                 <Field label="Bowling style">
-                  <input
-                    name="bowling_style"
-                    placeholder="e.g. Right-arm fast"
-                  />
+                  <input name="bowling_style" placeholder="e.g. Right-arm fast" />
                 </Field>
 
                 <Field label="Jersey number">
@@ -1088,32 +1058,21 @@ function Dashboard({ session }) {
                   <small>
                     {player.batting_style || 'Batting N/A'} · {player.bowling_style || 'Bowling N/A'}
                   </small>
-
                   {player.user_id ? (
-                    <small style={{ color: '#22c55e' }}>
-                      ✓ Account linked
-                    </small>
+                    <small style={{ color: '#22c55e' }}>✓ Account linked</small>
                   ) : (
-                    <small style={{ color: '#f59e0b' }}>
-                      Account not linked
-                    </small>
+                    <small style={{ color: '#f59e0b' }}>Account not linked</small>
                   )}
                 </div>
 
                 {isAdmin && (
-                  <div style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '8px'
-                  }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {!player.user_id && (
                       <AppButton
                         variant="text-button"
                         onClick={() => {
                           setLinkAccountPlayerId(
-                            linkAccountPlayerId === player.id
-                              ? ''
-                              : player.id
+                            linkAccountPlayerId === player.id ? '' : player.id
                           )
                           setLinkAccountEmail('')
                         }}
@@ -1142,11 +1101,7 @@ function Dashboard({ session }) {
                     background: 'rgba(128,128,128,0.08)'
                   }}>
                     <strong>Link CrickZone Account</strong>
-
-                    <p style={{
-                      fontSize: '13px',
-                      margin: '8px 0'
-                    }}>
+                    <p style={{ fontSize: '13px', margin: '8px 0' }}>
                       Enter the email address this player uses to log in.
                     </p>
 
@@ -1155,17 +1110,10 @@ function Dashboard({ session }) {
                       value={linkAccountEmail}
                       onChange={e => setLinkAccountEmail(e.target.value)}
                       placeholder="player@example.com"
-                      style={{
-                        width: '100%',
-                        marginBottom: '10px'
-                      }}
+                      style={{ width: '100%', marginBottom: '10px' }}
                     />
 
-                    <div style={{
-                      display: 'flex',
-                      gap: '8px',
-                      flexWrap: 'wrap'
-                    }}>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                       <AppButton
                         disabled={linkingAccount}
                         onClick={() => linkPlayerAccount(player)}
@@ -1197,8 +1145,6 @@ function Dashboard({ session }) {
       )
     }
 
-    // MATCHES PAGE
-
     if (activePage === 'Matches') {
       if (scoringMatch) {
         return (
@@ -1223,26 +1169,15 @@ function Dashboard({ session }) {
 
               <form onSubmit={createMatch} className="app-form form-grid">
                 <Field label="Opponent">
-                  <input
-                    name="opponent_name"
-                    placeholder="Opponent team"
-                    required
-                  />
+                  <input name="opponent_name" placeholder="Opponent team" required />
                 </Field>
 
                 <Field label="Date and time">
-                  <input
-                    name="match_date"
-                    type="datetime-local"
-                    required
-                  />
+                  <input name="match_date" type="datetime-local" required />
                 </Field>
 
                 <Field label="Venue">
-                  <input
-                    name="venue"
-                    placeholder="Ground / stadium"
-                  />
+                  <input name="venue" placeholder="Ground / stadium" />
                 </Field>
 
                 <Field label="Format">
@@ -1272,19 +1207,9 @@ function Dashboard({ session }) {
 
             {matches.map(match => {
               const matchResponses = getMatchAvailability(match.id)
-
-              const availableCount = matchResponses.filter(
-                item => item.status === 'available'
-              ).length
-
-              const unavailableCount = matchResponses.filter(
-                item => item.status === 'unavailable'
-              ).length
-
-              const maybeCount = matchResponses.filter(
-                item => item.status === 'maybe'
-              ).length
-
+              const availableCount = matchResponses.filter(item => item.status === 'available').length
+              const unavailableCount = matchResponses.filter(item => item.status === 'unavailable').length
+              const maybeCount = matchResponses.filter(item => item.status === 'maybe').length
               const myResponse = getMyAvailability(match.id)
 
               return (
@@ -1292,17 +1217,12 @@ function Dashboard({ session }) {
                   <div className="match-date">
                     <strong>
                       {match.match_date
-                        ? new Date(match.match_date).toLocaleDateString('en-IN', {
-                            day: '2-digit'
-                          })
+                        ? new Date(match.match_date).toLocaleDateString('en-IN', { day: '2-digit' })
                         : '--'}
                     </strong>
-
                     <span>
                       {match.match_date
-                        ? new Date(match.match_date).toLocaleDateString('en-IN', {
-                            month: 'short'
-                          })
+                        ? new Date(match.match_date).toLocaleDateString('en-IN', { month: 'short' })
                         : 'TBD'}
                     </span>
                   </div>
@@ -1311,12 +1231,10 @@ function Dashboard({ session }) {
                     <strong>
                       {currentTeam?.team_name || 'My Team'} vs {match.opponent_name}
                     </strong>
-
                     <p>
                       <MapPin size={14} />
                       {match.venue || 'Venue not specified'}
                     </p>
-
                     <small>{match.match_format} · {match.status}</small>
                   </div>
 
@@ -1356,77 +1274,46 @@ function Dashboard({ session }) {
 
                     {myPlayer ? (
                       <>
-                        <p style={{
-                          margin: '8px 0',
-                          fontSize: '13px'
-                        }}>
+                        <p style={{ margin: '8px 0', fontSize: '13px' }}>
                           Your response:{' '}
                           <strong>
                             {myResponse
-                              ? myResponse.status.charAt(0).toUpperCase() +
-                                myResponse.status.slice(1)
+                              ? myResponse.status.charAt(0).toUpperCase() + myResponse.status.slice(1)
                               : 'Not responded'}
                           </strong>
                         </p>
 
                         <div
                           className="availability-actions"
-                          style={{
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            gap: '8px'
-                          }}
+                          style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}
                         >
                           <AppButton
                             disabled={availabilitySaving === match.id}
-                            variant={
-                              myResponse?.status === 'available'
-                                ? ''
-                                : 'text-button'
-                            }
-                            onClick={() =>
-                              respondToAvailability(match.id, 'available')
-                            }
+                            variant={myResponse?.status === 'available' ? '' : 'text-button'}
+                            onClick={() => respondToAvailability(match.id, 'available')}
                           >
-                            {availabilitySaving === match.id
-                              ? 'Saving...'
-                              : '✓ Available'}
+                            {availabilitySaving === match.id ? 'Saving...' : '✓ Available'}
                           </AppButton>
 
                           <AppButton
                             disabled={availabilitySaving === match.id}
-                            variant={
-                              myResponse?.status === 'unavailable'
-                                ? ''
-                                : 'text-button'
-                            }
-                            onClick={() =>
-                              respondToAvailability(match.id, 'unavailable')
-                            }
+                            variant={myResponse?.status === 'unavailable' ? '' : 'text-button'}
+                            onClick={() => respondToAvailability(match.id, 'unavailable')}
                           >
                             ✕ Unavailable
                           </AppButton>
 
                           <AppButton
                             disabled={availabilitySaving === match.id}
-                            variant={
-                              myResponse?.status === 'maybe'
-                                ? ''
-                                : 'text-button'
-                            }
-                            onClick={() =>
-                              respondToAvailability(match.id, 'maybe')
-                            }
+                            variant={myResponse?.status === 'maybe' ? '' : 'text-button'}
+                            onClick={() => respondToAvailability(match.id, 'maybe')}
                           >
                             ? Maybe
                           </AppButton>
                         </div>
                       </>
                     ) : (
-                      <p style={{
-                        fontSize: '13px',
-                        margin: '8px 0'
-                      }}>
+                      <p style={{ fontSize: '13px', margin: '8px 0' }}>
                         Your account is not linked to a player profile in this team.
                         Contact your team captain to link your player profile.
                       </p>
@@ -1434,9 +1321,7 @@ function Dashboard({ session }) {
 
                     {isAdmin && matchResponses.length > 0 && (
                       <div style={{ marginTop: '14px' }}>
-                        <strong style={{ fontSize: '13px' }}>
-                          Player Responses
-                        </strong>
+                        <strong style={{ fontSize: '13px' }}>Player Responses</strong>
 
                         <div style={{ marginTop: '8px' }}>
                           {matchResponses.map(response => {
@@ -1456,13 +1341,9 @@ function Dashboard({ session }) {
                                   fontSize: '13px'
                                 }}
                               >
-                                <span>
-                                  {responsePlayer?.player_name || 'Player'}
-                                </span>
-
+                                <span>{responsePlayer?.player_name || 'Player'}</span>
                                 <strong>
-                                  {response.status.charAt(0).toUpperCase() +
-                                    response.status.slice(1)}
+                                  {response.status.charAt(0).toUpperCase() + response.status.slice(1)}
                                 </strong>
                               </div>
                             )
@@ -1472,10 +1353,7 @@ function Dashboard({ session }) {
                     )}
 
                     {isAdmin && matchResponses.length === 0 && (
-                      <p style={{
-                        fontSize: '13px',
-                        margin: '8px 0'
-                      }}>
+                      <p style={{ fontSize: '13px', margin: '8px 0' }}>
                         No players have responded yet.
                       </p>
                     )}
@@ -1501,15 +1379,11 @@ function Dashboard({ session }) {
               )
             })}
 
-            {!matches.length && (
-              <Empty>No matches scheduled yet.</Empty>
-            )}
+            {!matches.length && <Empty>No matches scheduled yet.</Empty>}
           </article>
         </>
       )
     }
-
-    // WALLET PAGE
 
     if (activePage === 'Wallet') {
       return (
@@ -1536,21 +1410,11 @@ function Dashboard({ session }) {
 
             <form onSubmit={addExpense} className="app-form form-grid">
               <Field label="Description">
-                <input
-                  name="description"
-                  placeholder="e.g. Ground booking"
-                  required
-                />
+                <input name="description" placeholder="e.g. Ground booking" required />
               </Field>
 
               <Field label="Amount (₹)">
-                <input
-                  name="amount"
-                  type="number"
-                  min="1"
-                  step="0.01"
-                  required
-                />
+                <input name="amount" type="number" min="1" step="0.01" required />
               </Field>
 
               <Field label="Category">
@@ -1608,15 +1472,11 @@ function Dashboard({ session }) {
               </div>
             ))}
 
-            {!expenses.length && (
-              <Empty>No expenses recorded yet.</Empty>
-            )}
+            {!expenses.length && <Empty>No expenses recorded yet.</Empty>}
           </article>
         </>
       )
     }
-
-    // MESSAGES PAGE
 
     if (activePage === 'Messages') {
       return (
@@ -1629,11 +1489,7 @@ function Dashboard({ session }) {
 
             <form onSubmit={addPost} className="app-form">
               <Field label="Post title">
-                <input
-                  name="title"
-                  placeholder="Announcement title"
-                  required
-                />
+                <input name="title" placeholder="Announcement title" required />
               </Field>
 
               <Field label="Message">
@@ -1684,8 +1540,6 @@ function Dashboard({ session }) {
         </>
       )
     }
-
-    // PROFILE PAGE
 
     if (activePage === 'Profile') {
       return (
@@ -1746,8 +1600,6 @@ function Dashboard({ session }) {
       )
     }
 
-    // SETTINGS PAGE
-
     if (activePage === 'Settings') {
       return (
         <article className="panel">
@@ -1783,10 +1635,7 @@ function Dashboard({ session }) {
             <strong>{currentTeam?.role || 'Not a member'}</strong>
           </div>
 
-          <AppButton
-            variant="danger-button"
-            onClick={logout}
-          >
+          <AppButton variant="danger-button" onClick={logout}>
             <LogOut size={17} /> Sign out
           </AppButton>
         </article>
@@ -1834,6 +1683,7 @@ function Dashboard({ session }) {
                 onClick={() => {
                   setActivePage(item.name)
                   setMobileMenu(false)
+                  setShowProfileMenu(false)
                   setSearch('')
                   setScoringMatch(null)
                 }}
@@ -1907,13 +1757,51 @@ function Dashboard({ session }) {
               <RefreshCw size={18} />
             </button>
 
-            <button
-              className="avatar"
-              onClick={() => setActivePage('Profile')}
-              title="Open profile"
-            >
-              {(profile?.full_name || 'C').charAt(0).toUpperCase()}
-            </button>
+            {/* TOP-RIGHT PROFILE DROPDOWN */}
+
+            <div className="profile-menu-container">
+              <button
+                className="avatar"
+                type="button"
+                onClick={() => setShowProfileMenu(prev => !prev)}
+                title="Account menu"
+                aria-expanded={showProfileMenu}
+              >
+                {(profile?.full_name || 'C').charAt(0).toUpperCase()}
+              </button>
+
+              {showProfileMenu && (
+                <div className="profile-dropdown">
+                  <div className="dropdown-user-info">
+                    <strong>
+                      {profile?.full_name || 'CrickZone User'}
+                    </strong>
+                    <small>{session.user.email}</small>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivePage('Profile')
+                      setShowProfileMenu(false)
+                      setScoringMatch(null)
+                    }}
+                  >
+                    <UserRound size={17} />
+                    My Profile
+                  </button>
+
+                  <button
+                    type="button"
+                    className="dropdown-logout"
+                    onClick={logout}
+                  >
+                    <LogOut size={17} />
+                    Logout
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
