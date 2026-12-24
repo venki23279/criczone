@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
 
-export default function LiveMatches() {
+export default function PublicMatches() {
   const [matches, setMatches] = useState([])
   const [teams, setTeams] = useState({})
   const [scorecard, setScorecard] = useState([])
@@ -21,6 +21,8 @@ export default function LiveMatches() {
     setError('')
 
     try {
+      console.log('Loading public matches...')
+
       const { data, error: matchError } = await supabase
         .from('matches')
         .select(`
@@ -39,13 +41,23 @@ export default function LiveMatches() {
         .eq('visibility', 'public')
         .order('match_date', { ascending: false })
 
-      if (matchError) throw matchError
+      if (matchError) {
+        console.error('MATCH QUERY ERROR:', matchError)
+        throw matchError
+      }
 
       const publicMatches = data || []
+
+      console.log('PUBLIC MATCHES:', publicMatches)
+
       setMatches(publicMatches)
 
       const teamIds = [
-        ...new Set(publicMatches.map(match => match.team_id).filter(Boolean))
+        ...new Set(
+          publicMatches
+            .map(match => match.team_id)
+            .filter(Boolean)
+        )
       ]
 
       if (teamIds.length > 0) {
@@ -54,20 +66,26 @@ export default function LiveMatches() {
           .select('id, team_name')
           .in('id', teamIds)
 
-        if (teamError) throw teamError
+        if (teamError) {
+          console.error('TEAM QUERY ERROR:', teamError)
+          setTeams({})
+        } else {
+          const teamMap = {}
 
-        const teamMap = {}
-        ;(teamData || []).forEach(team => {
-          teamMap[team.id] = team.team_name
-        })
+          ;(teamData || []).forEach(team => {
+            teamMap[team.id] = team.team_name
+          })
 
-        setTeams(teamMap)
+          setTeams(teamMap)
+        }
       } else {
         setTeams({})
       }
+
     } catch (err) {
-      console.error('Public matches error:', err)
+      console.error('PUBLIC MATCH LOADING ERROR:', err)
       setError(err.message || 'Unable to load public matches.')
+      setMatches([])
     } finally {
       setLoading(false)
     }
@@ -102,6 +120,7 @@ export default function LiveMatches() {
   async function openMatch(match) {
     setSelectedMatch(match)
     setScorecard([])
+    setError('')
     setScorecardLoading(true)
 
     try {
@@ -115,7 +134,7 @@ export default function LiveMatches() {
 
       setScorecard(data || [])
     } catch (err) {
-      console.error('Scorecard error:', err)
+      console.error('SCORECARD ERROR:', err)
       setError(err.message || 'Unable to load scorecard.')
     } finally {
       setScorecardLoading(false)
@@ -127,14 +146,17 @@ export default function LiveMatches() {
 
     const date = new Date(value)
 
-    if (Number.isNaN(date.getTime())) return 'Date not available'
+    if (Number.isNaN(date.getTime())) {
+      return 'Date not available'
+    }
 
     return date.toLocaleString('en-IN', {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
       hour: '2-digit',
-      minute: '2-digit'
+      minute: '2-digit',
+      timeZone: 'Asia/Kolkata'
     })
   }
 
@@ -185,10 +207,7 @@ export default function LiveMatches() {
 
     return (
       <div style={pageStyle}>
-        <div style={{
-          maxWidth: '1000px',
-          margin: '0 auto'
-        }}>
+        <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
           <button
             style={buttonStyle}
             onClick={() => {
@@ -197,13 +216,10 @@ export default function LiveMatches() {
               setError('')
             }}
           >
-            ← Back to matches
+            ← Back to public matches
           </button>
 
-          <div style={{
-            ...cardStyle,
-            marginTop: '20px'
-          }}>
+          <div style={{ ...cardStyle, marginTop: '20px' }}>
             <div style={{
               color: '#e8b84d',
               fontSize: '12px',
@@ -213,10 +229,7 @@ export default function LiveMatches() {
               PUBLIC MATCH SCORECARD
             </div>
 
-            <h1 style={{
-              fontSize: '26px',
-              margin: '12px 0'
-            }}>
+            <h1 style={{ fontSize: '26px', margin: '12px 0' }}>
               {teamName} vs {selectedMatch.opponent_name}
             </h1>
 
@@ -309,7 +322,10 @@ export default function LiveMatches() {
                     marginTop: '12px'
                   }}>
                     <thead>
-                      <tr style={{ color: '#e8b84d', textAlign: 'left' }}>
+                      <tr style={{
+                        color: '#e8b84d',
+                        textAlign: 'left'
+                      }}>
                         <th style={{ padding: '12px 8px' }}>Player</th>
                         <th>Runs</th>
                         <th>Balls</th>
@@ -319,13 +335,12 @@ export default function LiveMatches() {
                         <th>Overs</th>
                       </tr>
                     </thead>
+
                     <tbody>
                       {scorecard.map((player, index) => (
                         <tr
                           key={`${player.player_id}-${index}`}
-                          style={{
-                            borderTop: '1px solid #26344d'
-                          }}
+                          style={{ borderTop: '1px solid #26344d' }}
                         >
                           <td style={{ padding: '12px 8px' }}>
                             <div style={{ fontWeight: 700 }}>
@@ -350,6 +365,12 @@ export default function LiveMatches() {
                   </table>
                 </div>
               )}
+
+              {error && (
+                <p style={{ color: '#ff9292', marginTop: '12px' }}>
+                  {error}
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -359,10 +380,7 @@ export default function LiveMatches() {
 
   return (
     <div style={pageStyle}>
-      <div style={{
-        maxWidth: '1100px',
-        margin: '0 auto'
-      }}>
+      <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
         <div style={{
           display: 'flex',
           justifyContent: 'space-between',
@@ -380,11 +398,8 @@ export default function LiveMatches() {
               CRICKZONE
             </div>
 
-            <h1 style={{
-              fontSize: '32px',
-              margin: '8px 0'
-            }}>
-              Live Cricket
+            <h1 style={{ fontSize: '32px', margin: '8px 0' }}>
+              Public Matches
             </h1>
 
             <p style={{ color: '#9eabc1', margin: 0 }}>
@@ -417,10 +432,7 @@ export default function LiveMatches() {
             { label: 'Completed', value: completedCount }
           ].map(item => (
             <div key={item.label} style={cardStyle}>
-              <div style={{
-                color: '#9eabc1',
-                fontSize: '13px'
-              }}>
+              <div style={{ color: '#9eabc1', fontSize: '13px' }}>
                 {item.label}
               </div>
               <div style={{
@@ -476,7 +488,7 @@ export default function LiveMatches() {
             padding: '42px 20px'
           }}>
             <div style={{ fontSize: '36px' }}>🏏</div>
-            <h2>No matches found</h2>
+            <h2>No public matches found</h2>
             <p style={{ color: '#9eabc1' }}>
               Public matches will appear here when teams create them.
             </p>
@@ -515,22 +527,15 @@ export default function LiveMatches() {
                       {category === 'Live' ? '● LIVE' : category.toUpperCase()}
                     </span>
 
-                    <span style={{
-                      color: '#9eabc1',
-                      fontSize: '12px'
-                    }}>
+                    <span style={{ color: '#9eabc1', fontSize: '12px' }}>
                       {match.match_format || 'Cricket'}
                     </span>
                   </div>
 
                   <div>
-                    <div style={{
-                      fontSize: '18px',
-                      fontWeight: 800
-                    }}>
+                    <div style={{ fontSize: '18px', fontWeight: 800 }}>
                       {teamName}
                     </div>
-
                     <div style={{
                       color: '#e8b84d',
                       fontSize: '13px',
@@ -538,11 +543,7 @@ export default function LiveMatches() {
                     }}>
                       VS
                     </div>
-
-                    <div style={{
-                      fontSize: '18px',
-                      fontWeight: 800
-                    }}>
+                    <div style={{ fontSize: '18px', fontWeight: 800 }}>
                       {match.opponent_name}
                     </div>
                   </div>
@@ -556,20 +557,13 @@ export default function LiveMatches() {
                     borderRadius: '10px'
                   }}>
                     <div>
-                      <div style={{
-                        color: '#9eabc1',
-                        fontSize: '11px'
-                      }}>
+                      <div style={{ color: '#9eabc1', fontSize: '11px' }}>
                         {teamName}
                       </div>
                       <strong>{formatScore(match.team_score)}</strong>
                     </div>
-
                     <div style={{ textAlign: 'right' }}>
-                      <div style={{
-                        color: '#9eabc1',
-                        fontSize: '11px'
-                      }}>
+                      <div style={{ color: '#9eabc1', fontSize: '11px' }}>
                         {match.opponent_name}
                       </div>
                       <strong>{formatScore(match.opponent_score)}</strong>
