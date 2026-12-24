@@ -5,16 +5,19 @@ import Auth from './auth'
 import LiveScoring from './livescoring'
 import Analysis from './analysis'
 import AIAnalysis from './aianalysis'
+import LiveMatches from './livematches'
 
 import {
   LayoutDashboard, Users, CalendarDays, Trophy, Wallet,
   MessageCircle, Search, Menu, X, MapPin,
   TrendingUp, Activity, Settings, LogOut, Plus,
-  Trash2, RefreshCw, ChevronDown, UserRound, Brain
+  Trash2, RefreshCw, ChevronDown, UserRound, Brain,
+  Globe
 } from 'lucide-react'
 
 const navigation = [
   { name: 'Dashboard', icon: LayoutDashboard },
+  { name: 'Live Matches', icon: Globe },
   { name: 'Analysis', icon: TrendingUp },
   { name: 'AI Assistant', icon: Brain },
   { name: 'Teams', icon: Trophy },
@@ -787,6 +790,10 @@ function Dashboard({ session }) {
   // PAGE CONTENT
 
   function pageContent() {
+    if (activePage === 'Live Matches') {
+      return <LiveMatches />
+    }
+
     if (activePage === 'Dashboard') {
       return (
         <>
@@ -903,6 +910,10 @@ function Dashboard({ session }) {
 
               <AppButton onClick={() => setActivePage('AI Assistant')}>
                 <Brain size={17} /> AI Assistant
+              </AppButton>
+
+              <AppButton onClick={() => setActivePage('Live Matches')}>
+                <Globe size={17} /> Live Matches
               </AppButton>
             </div>
           </section>
@@ -1898,6 +1909,11 @@ export default function App() {
       subscription.unsubscribe()
     }
   }, [])
+
+  // PUBLIC ROUTE: works without login
+  if (window.location.hash === '#live') {
+    return <LiveMatches />
+  }
 
   if (loading) {
     return (
