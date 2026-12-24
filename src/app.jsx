@@ -5,7 +5,7 @@ import Auth from './auth'
 import LiveScoring from './livescoring'
 import Analysis from './analysis'
 import AIAnalysis from './aianalysis'
-import LiveMatches from './livematches'
+import PublicMatches from './publicmatches'
 
 import {
   LayoutDashboard, Users, CalendarDays, Trophy, Wallet,
@@ -17,7 +17,7 @@ import {
 
 const navigation = [
   { name: 'Dashboard', icon: LayoutDashboard },
-  { name: 'Live Matches', icon: Globe },
+  { name: 'Load Public Matches', icon: Globe },
   { name: 'Analysis', icon: TrendingUp },
   { name: 'AI Assistant', icon: Brain },
   { name: 'Teams', icon: Trophy },
@@ -790,8 +790,8 @@ function Dashboard({ session }) {
   // PAGE CONTENT
 
   function pageContent() {
-    if (activePage === 'Live Matches') {
-      return <LiveMatches />
+    if (activePage === 'Load Public Matches') {
+      return <PublicMatches />
     }
 
     if (activePage === 'Dashboard') {
@@ -912,8 +912,8 @@ function Dashboard({ session }) {
                 <Brain size={17} /> AI Assistant
               </AppButton>
 
-              <AppButton onClick={() => setActivePage('Live Matches')}>
-                <Globe size={17} /> Live Matches
+              <AppButton onClick={() => setActivePage('Load Public Matches')}>
+                <Globe size={17} /> Load Public Matches
               </AppButton>
             </div>
           </section>
@@ -1912,7 +1912,7 @@ export default function App() {
 
   // PUBLIC ROUTE: works without login
   if (window.location.hash === '#live') {
-    return <LiveMatches />
+    return <PublicMatches />
   }
 
   if (loading) {
