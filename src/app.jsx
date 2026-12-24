@@ -505,6 +505,7 @@ function Dashboard({ session }) {
       match_date: form.get('match_date'),
       venue: form.get('venue')?.trim() || null,
       match_format: form.get('match_format'),
+      visibility: form.get('visibility') || 'private',
       status: 'upcoming',
       created_by: userId
     }
@@ -523,7 +524,12 @@ function Dashboard({ session }) {
       if (error) throw error
 
       formElement.reset()
-      notify('Match created successfully.')
+
+      notify(
+        match.visibility === 'public'
+          ? 'Public match created successfully.'
+          : 'Private match created successfully.'
+      )
 
       await loadTeamData(selectedTeam)
     } catch (err) {
@@ -1190,6 +1196,17 @@ function Dashboard({ session }) {
                   </select>
                 </Field>
 
+                <Field label="Match Visibility">
+                  <select name="visibility" defaultValue="private">
+                    <option value="private">
+                      Private - Team members only
+                    </option>
+                    <option value="public">
+                      Public - Everyone can view
+                    </option>
+                  </select>
+                </Field>
+
                 <div className="form-action">
                   <AppButton type="submit" disabled={saving}>
                     <Plus size={17} /> Create Match
@@ -1235,7 +1252,12 @@ function Dashboard({ session }) {
                       <MapPin size={14} />
                       {match.venue || 'Venue not specified'}
                     </p>
-                    <small>{match.match_format} · {match.status}</small>
+                    <small>
+                      {match.match_format} · {match.status} ·{' '}
+                      {match.visibility === 'public'
+                        ? '🌍 Public'
+                        : '🔒 Private'}
+                    </small>
                   </div>
 
                   <div className="match-result">
@@ -1756,8 +1778,6 @@ function Dashboard({ session }) {
             >
               <RefreshCw size={18} />
             </button>
-
-            {/* TOP-RIGHT PROFILE DROPDOWN */}
 
             <div className="profile-menu-container">
               <button
