@@ -2038,9 +2038,8 @@ return (
           border-radius: 13px;
         }
       }
-    `}</style>
-
-              
+    }
+      
 // AUTHENTICATION
 
 export default function App() {
