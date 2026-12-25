@@ -1,5 +1,5 @@
 
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import Auth from './auth'
 import LiveScoring from './livescoring'
@@ -94,6 +94,13 @@ function Dashboard({ session }) {
 
   const userId = session.user.id
 
+  // REQUEST TRACKING
+  // Prevents older requests from overwriting the latest team data.
+
+  const selectedTeamRef = useRef('')
+  const teamLoadRequestRef = useRef(0)
+  const dataLoadRequestRef = useRef(0)
+
   const currentTeam = teams.find(
     team => team.id === selectedTeam
   )
@@ -107,79 +114,129 @@ function Dashboard({ session }) {
     setError(isError ? text : '')
   }
 
-  // LOAD TEAM DATA
+  // CLEAR TEAM DATA
 
-  async function loadTeamData(teamId) {
+  function clearTeamData() {
+    setPlayers([])
+    setMatches([])
+    setExpenses([])
+    setPosts([])
+    setAvailability([])
+    setMyPlayer(null)
+    setScoringMatch(null)
+  }
+
+  // LOAD TEAM DATA
+  // Only the latest request for the selected team can update state.
+
+  async function loadTeamData(teamId, { clearFirst = false } = {}) {
     if (!teamId) {
-      setPlayers([])
-      setMatches([])
-      setExpenses([])
-      setPosts([])
-      setAvailability([])
-      setMyPlayer(null)
+      teamLoadRequestRef.current++
+      clearTeamData()
+      setLoading(false)
       return
     }
 
-    const results = await Promise.all([
-      supabase
-        .from('players')
-        .select('*')
-        .eq('team_id', teamId)
-        .order('created_at', { ascending: false }),
+    // Ignore a request belonging to a previously selected team.
+    if (selectedTeamRef.current !== teamId) return
 
-      supabase
-        .from('matches')
-        .select('*')
-        .eq('team_id', teamId)
-        .order('match_date', { ascending: true }),
+    const requestId = ++teamLoadRequestRef.current
 
-      supabase
-        .from('expenses')
-        .select('*')
-        .eq('team_id', teamId)
-        .order('expense_date', { ascending: false }),
-
-      supabase
-        .from('team_posts')
-        .select('*')
-        .eq('team_id', teamId)
-        .order('created_at', { ascending: false })
-    ])
-
-    for (const result of results) {
-      if (result.error) throw result.error
+    if (clearFirst) {
+      clearTeamData()
     }
 
-    const playerData = results[0].data || []
-    const matchData = results[1].data || []
-    const matchIds = matchData.map(match => match.id)
+    setLoading(true)
 
-    setPlayers(playerData)
-    setMatches(matchData)
-    setExpenses(results[2].data || [])
-    setPosts(results[3].data || [])
+    try {
+      const results = await Promise.all([
+        supabase
+          .from('players')
+          .select('*')
+          .eq('team_id', teamId)
+          .order('created_at', { ascending: false }),
 
-    const linkedPlayer = playerData.find(
-      player => player.user_id === userId
-    )
+        supabase
+          .from('matches')
+          .select('*')
+          .eq('team_id', teamId)
+          .order('match_date', { ascending: true }),
 
-    setMyPlayer(linkedPlayer || null)
+        supabase
+          .from('expenses')
+          .select('*')
+          .eq('team_id', teamId)
+          .order('expense_date', { ascending: false }),
 
-    if (matchIds.length > 0) {
-      const { data, error } = await supabase
-        .from('match_availability')
-        .select('*')
-        .in('match_id', matchIds)
+        supabase
+          .from('team_posts')
+          .select('*')
+          .eq('team_id', teamId)
+          .order('created_at', { ascending: false })
+      ])
 
-      if (error) throw error
+      // Check whether another request has started.
+      if (requestId !== teamLoadRequestRef.current) return
+      if (selectedTeamRef.current !== teamId) return
 
-      setAvailability(data || [])
-    } else {
-      setAvailability([])
+      for (const result of results) {
+        if (result.error) throw result.error
+      }
+
+      const playerData = results[0].data || []
+      const matchData = results[1].data || []
+      const matchIds = matchData.map(match => match.id)
+
+      let availabilityData = []
+
+      if (matchIds.length > 0) {
+        const availabilityResult = await supabase
+          .from('match_availability')
+          .select('*')
+          .in('match_id', matchIds)
+
+        if (availabilityResult.error) {
+          throw availabilityResult.error
+        }
+
+        availabilityData = availabilityResult.data || []
+      }
+
+      // Check again after availability request.
+      if (requestId !== teamLoadRequestRef.current) return
+      if (selectedTeamRef.current !== teamId) return
+
+      setPlayers(playerData)
+      setMatches(matchData)
+      setExpenses(results[2].data || [])
+      setPosts(results[3].data || [])
+      setAvailability(availabilityData)
+
+      const linkedPlayer = playerData.find(
+        player => player.user_id === userId
+      )
+
+      setMyPlayer(linkedPlayer || null)
+
+    } catch (err) {
+      if (requestId === teamLoadRequestRef.current) {
+        notify(err.message || 'Unable to load team data.', true)
+      }
+    } finally {
+      if (requestId === teamLoadRequestRef.current) {
+        setLoading(false)
+      }
     }
   }
 
-  const loadData = useCallback(async () => {
+  // LOAD PROFILE, MEMBERSHIPS AND TEAMS
+  // This function no longer depends on selectedTeam.
+  // Therefore, changing teams does not trigger duplicate loads.
+
+  const loadData = useCallback(async (preferredTeamId = '') => {
+    const requestId = ++dataLoadRequestRef.current
+    let teamLoadStarted = false
+
     setLoading(true)
     setError('')
 
@@ -191,6 +248,7 @@ function Dashboard({ session }) {
         .maybeSingle()
 
       if (profileResult.error) throw profileResult.error
+      if (requestId !== dataLoadRequestRef.current) return
 
       setProfile(profileResult.data)
 
@@ -200,19 +258,20 @@ function Dashboard({ session }) {
         .eq('user_id', userId)
 
       if (membershipResult.error) throw membershipResult.error
+      if (requestId !== dataLoadRequestRef.current) return
 
       const memberships = membershipResult.data || []
       const teamIds = memberships.map(item => item.team_id)
 
       if (!teamIds.length) {
+        teamLoadRequestRef.current++
+
+        selectedTeamRef.current = ''
+
         setTeams([])
         setSelectedTeam('')
-        setPlayers([])
-        setMatches([])
-        setExpenses([])
-        setPosts([])
-        setAvailability([])
-        setMyPlayer(null)
+        clearTeamData()
+
         return
       }
 
@@ -223,6 +282,7 @@ function Dashboard({ session }) {
         .order('created_at', { ascending: false })
 
       if (teamResult.error) throw teamResult.error
+      if (requestId !== dataLoadRequestRef.current) return
 
       const teamData = (teamResult.data || []).map(team => ({
         ...team,
@@ -233,44 +293,72 @@ function Dashboard({ session }) {
 
       setTeams(teamData)
 
-      const activeId = teamIds.includes(selectedTeam)
-        ? selectedTeam
-        : teamData[0]?.id || ''
+      const activeId =
+        preferredTeamId && teamIds.includes(preferredTeamId)
+          ? preferredTeamId
+          : teamIds.includes(selectedTeamRef.current)
+            ? selectedTeamRef.current
+            : teamData[0]?.id || ''
 
+      if (requestId !== dataLoadRequestRef.current) return
+
+      selectedTeamRef.current = activeId
       setSelectedTeam(activeId)
 
       if (activeId) {
-        await loadTeamData(activeId)
+        teamLoadStarted = true
+
+        await loadTeamData(activeId, {
+          clearFirst: true
+        })
       } else {
-        setPlayers([])
-        setMatches([])
-        setExpenses([])
-        setPosts([])
-        setAvailability([])
-        setMyPlayer(null)
+        clearTeamData()
       }
+
     } catch (err) {
-      notify(err.message || 'Unable to load application data.', true)
+      if (requestId === dataLoadRequestRef.current) {
+        notify(err.message || 'Unable to load application data.', true)
+      }
     } finally {
-      setLoading(false)
+      if (
+        requestId === dataLoadRequestRef.current &&
+        !teamLoadStarted
+      ) {
+        setLoading(false)
+      }
     }
-  }, [userId, selectedTeam])
+  }, [userId])
+
+  // INITIAL LOAD
 
   useEffect(() => {
     loadData()
+
+    return () => {
+      // Invalidate outstanding requests when component unmounts.
+      dataLoadRequestRef.current++
+      teamLoadRequestRef.current++
+    }
   }, [loadData])
 
-  async function changeTeam(teamId) {
-    setSelectedTeam(teamId)
-    setLoading(true)
+  // CHANGE TEAM
+  // Immediately invalidates previous requests and clears previous data.
 
-    try {
-      await loadTeamData(teamId)
-    } catch (err) {
-      notify(err.message || 'Unable to load team data.', true)
-    } finally {
-      setLoading(false)
-    }
+  async function changeTeam(teamId) {
+    if (!teamId || teamId === selectedTeamRef.current) return
+
+    selectedTeamRef.current = teamId
+
+    // Prevent an older loadData request from changing the selection.
+    dataLoadRequestRef.current++
+
+    setSelectedTeam(teamId)
+    setMessage('')
+    setError('')
+
+    clearTeamData()
+
+    await loadTeamData(teamId)
   }
 
   async function logout() {
@@ -346,11 +434,9 @@ function Dashboard({ session }) {
       formElement.reset()
       notify('Team created successfully! You are the team captain.')
 
-      await loadData()
+      // Load and select the newly created team directly.
+      await loadData(data || '')
 
-      if (data) {
-        await changeTeam(data)
-      }
     } catch (err) {
       notify(err.message || 'Unable to create team.', true)
     } finally {
@@ -373,10 +459,11 @@ function Dashboard({ session }) {
       return notify('Only team administrators can add players.', true)
     }
 
+    const teamId = selectedTeam
     const form = new FormData(formElement)
 
     const player = {
-      team_id: selectedTeam,
+      team_id: teamId,
       player_name: form.get('player_name')?.trim(),
       player_role: form.get('player_role'),
       batting_style: form.get('batting_style') || null,
@@ -402,7 +489,9 @@ function Dashboard({ session }) {
       formElement.reset()
       notify('Player added successfully.')
 
-      await loadTeamData(selectedTeam)
+      if (selectedTeamRef.current === teamId) {
+        await loadTeamData(teamId)
+      }
     } catch (err) {
       notify(err.message || 'Unable to add player.', true)
     } finally {
@@ -421,6 +510,7 @@ function Dashboard({ session }) {
       return notify('Enter the player account email.', true)
     }
 
+    const teamId = selectedTeam
     const email = linkAccountEmail.trim().toLowerCase()
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -435,7 +525,7 @@ function Dashboard({ session }) {
         {
           body: {
             player_id: player.id,
-            team_id: selectedTeam,
+            team_id: teamId,
             email
           }
         }
@@ -458,7 +548,9 @@ function Dashboard({ session }) {
       setLinkAccountPlayerId('')
       setLinkAccountEmail('')
 
-      await loadTeamData(selectedTeam)
+      if (selectedTeamRef.current === teamId) {
+        await loadTeamData(teamId)
+      }
     } catch (err) {
       notify(err.message || 'Unable to link this account.', true)
     } finally {
@@ -467,6 +559,8 @@ function Dashboard({ session }) {
   }
 
   async function deletePlayer(id) {
+    const teamId = selectedTeam
+
     if (!isAdmin || !window.confirm('Delete this player?')) return
 
     try {
@@ -474,12 +568,15 @@ function Dashboard({ session }) {
         .from('players')
         .delete()
         .eq('id', id)
-        .eq('team_id', selectedTeam)
+        .eq('team_id', teamId)
 
       if (error) throw error
 
       notify('Player deleted.')
-      await loadTeamData(selectedTeam)
+
+      if (selectedTeamRef.current === teamId) {
+        await loadTeamData(teamId)
+      }
     } catch (err) {
       notify(err.message || 'Unable to delete player.', true)
     }
@@ -500,10 +597,11 @@ function Dashboard({ session }) {
       return notify('Only team administrators can create matches.', true)
     }
 
+    const teamId = selectedTeam
     const form = new FormData(formElement)
 
     const match = {
-      team_id: selectedTeam,
+      team_id: teamId,
       opponent_name: form.get('opponent_name')?.trim(),
       match_date: form.get('match_date'),
       venue: form.get('venue')?.trim() || null,
@@ -534,7 +632,9 @@ function Dashboard({ session }) {
           : 'Private match created successfully.'
       )
 
-      await loadTeamData(selectedTeam)
+      if (selectedTeamRef.current === teamId) {
+        await loadTeamData(teamId)
+      }
     } catch (err) {
       notify(err.message || 'Unable to create match.', true)
     } finally {
@@ -568,6 +668,9 @@ function Dashboard({ session }) {
       return notify('Invalid availability response.', true)
     }
 
+    const teamId = selectedTeam
+    const playerId = myPlayer.id
+
     setAvailabilitySaving(matchId)
 
     try {
@@ -575,7 +678,7 @@ function Dashboard({ session }) {
         .from('match_availability')
         .upsert({
           match_id: matchId,
-          player_id: myPlayer.id,
+          player_id: playerId,
           status,
           responded_by: userId,
           updated_at: new Date().toISOString()
@@ -587,21 +690,23 @@ function Dashboard({ session }) {
 
       if (error) throw error
 
-      setAvailability(previous => {
-        const existing = previous.find(
-          item =>
-            item.match_id === matchId &&
-            item.player_id === myPlayer.id
-        )
-
-        if (existing) {
-          return previous.map(item =>
-            item.id === existing.id ? data : item
+      if (selectedTeamRef.current === teamId) {
+        setAvailability(previous => {
+          const existing = previous.find(
+            item =>
+              item.match_id === matchId &&
+              item.player_id === playerId
           )
-        }
 
-        return [...previous, data]
-      })
+          if (existing) {
+            return previous.map(item =>
+              item.id === existing.id ? data : item
+            )
+          }
+
+          return [...previous, data]
+        })
+      }
 
       notify(
         status === 'available'
@@ -618,6 +723,8 @@ function Dashboard({ session }) {
   }
 
   async function deleteMatch(id) {
+    const teamId = selectedTeam
+
     if (!isAdmin || !window.confirm('Delete this match?')) return
 
     try {
@@ -625,12 +732,15 @@ function Dashboard({ session }) {
         .from('matches')
         .delete()
         .eq('id', id)
-        .eq('team_id', selectedTeam)
+        .eq('team_id', teamId)
 
       if (error) throw error
 
       notify('Match deleted.')
-      await loadTeamData(selectedTeam)
+
+      if (selectedTeamRef.current === teamId) {
+        await loadTeamData(teamId)
+      }
     } catch (err) {
       notify(err.message || 'Unable to delete match.', true)
     }
@@ -648,8 +758,10 @@ function Dashboard({ session }) {
       return notify('Select a team first.', true)
     }
 
+    const teamId = selectedTeam
+
     const expense = {
-      team_id: selectedTeam,
+      team_id: teamId,
       description: form.get('description')?.trim(),
       amount: Number(form.get('amount')),
       category: form.get('category'),
@@ -673,7 +785,9 @@ function Dashboard({ session }) {
       formElement.reset()
       notify('Expense recorded.')
 
-      await loadTeamData(selectedTeam)
+      if (selectedTeamRef.current === teamId) {
+        await loadTeamData(teamId)
+      }
     } catch (err) {
       notify(err.message || 'Unable to record expense.', true)
     } finally {
@@ -682,6 +796,8 @@ function Dashboard({ session }) {
   }
 
   async function deleteExpense(id) {
+    const teamId = selectedTeam
+
     if (!isAdmin) {
       return notify('Only team administrators can delete expenses.', true)
     }
@@ -693,12 +809,15 @@ function Dashboard({ session }) {
         .from('expenses')
         .delete()
         .eq('id', id)
-        .eq('team_id', selectedTeam)
+        .eq('team_id', teamId)
 
       if (error) throw error
 
       notify('Expense deleted.')
-      await loadTeamData(selectedTeam)
+
+      if (selectedTeamRef.current === teamId) {
+        await loadTeamData(teamId)
+      }
     } catch (err) {
       notify(err.message || 'Unable to delete expense.', true)
     }
@@ -716,8 +835,10 @@ function Dashboard({ session }) {
       return notify('Select a team first.', true)
     }
 
+    const teamId = selectedTeam
+
     const post = {
-      team_id: selectedTeam,
+      team_id: teamId,
       author_id: userId,
       title: form.get('title')?.trim(),
       content: form.get('content')?.trim(),
@@ -740,7 +861,9 @@ function Dashboard({ session }) {
       formElement.reset()
       notify('Post published.')
 
-      await loadTeamData(selectedTeam)
+      if (selectedTeamRef.current === teamId) {
+        await loadTeamData(teamId)
+      }
     } catch (err) {
       notify(err.message || 'Unable to publish post.', true)
     } finally {
@@ -749,6 +872,8 @@ function Dashboard({ session }) {
   }
 
   async function deletePost(id, authorId) {
+    const teamId = selectedTeam
+
     if (authorId !== userId && !isAdmin) return
     if (!window.confirm('Delete this post?')) return
 
@@ -757,12 +882,15 @@ function Dashboard({ session }) {
         .from('team_posts')
         .delete()
         .eq('id', id)
-        .eq('team_id', selectedTeam)
+        .eq('team_id', teamId)
 
       if (error) throw error
 
       notify('Post deleted.')
-      await loadTeamData(selectedTeam)
+
+      if (selectedTeamRef.current === teamId) {
+        await loadTeamData(teamId)
+      }
     } catch (err) {
       notify(err.message || 'Unable to delete post.', true)
     }
@@ -1770,6 +1898,7 @@ function Dashboard({ session }) {
                 <select
                   value={selectedTeam}
                   onChange={e => changeTeam(e.target.value)}
+                  disabled={loading}
                 >
                   {teams.map(team => (
                     <option key={team.id} value={team.id}>
@@ -1784,8 +1913,9 @@ function Dashboard({ session }) {
 
             <button
               className="icon-button"
-              onClick={loadData}
+              onClick={() => loadData()}
               title="Refresh data"
+              disabled={loading}
             >
               <RefreshCw size={18} />
             </button>
@@ -1911,6 +2041,7 @@ export default function App() {
   }, [])
 
   // PUBLIC ROUTE: works without login
+
   if (window.location.hash === '#live') {
     return <PublicMatches />
   }
