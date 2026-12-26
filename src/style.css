@@ -2,15 +2,17 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Oswald:wght@400;500;600;700&display=swap');
 
 :root {
-  --bg: #071222;
-  --panel: #0d1c30;
-  --panel2: #10233b;
-  --border: #20334c;
-  --text: #eef3fb;
-  --muted: #91a2b8;
-  --gold: #e8b44c;
+  --bg: #0d0b18;
+  --panel: #19142b;
+  --panel2: #211a38;
+  --border: #35294f;
+  --text: #f5f3ff;
+  --muted: #a49bbd;
+  --gold: #a78bfa;
   --green: #36c98f;
   --red: #ff6b6b;
+  --purple: #8b5cf6;
+  --purple-light: #c4b5fd;
 }
 
 * {
@@ -42,7 +44,9 @@ h1, h2, h3, h4 {
 
 .app-shell {
   min-height: 100vh;
-  background: var(--bg);
+  background:
+    radial-gradient(circle at 80% 0%, rgba(139, 92, 246, .10), transparent 35%),
+    var(--bg);
 }
 
 .sidebar {
@@ -55,7 +59,7 @@ h1, h2, h3, h4 {
   display: flex;
   flex-direction: column;
   padding: 24px 16px;
-  background: #09172a;
+  background: #100d20;
   border-right: 1px solid var(--border);
   transition: transform .25s ease;
 }
@@ -64,7 +68,7 @@ h1, h2, h3, h4 {
   font-family: 'Oswald', sans-serif;
   font-size: 27px;
   font-weight: 700;
-  color: var(--gold);
+  color: var(--purple-light);
   padding: 8px 12px 30px;
   letter-spacing: 1px;
 }
@@ -100,9 +104,9 @@ h1, h2, h3, h4 {
 
 .nav-link:hover,
 .nav-link.active {
-  color: var(--gold);
-  background: #172a40;
-  border-color: #34445a;
+  color: #fff;
+  background: linear-gradient(135deg, #7c3aed, #6d28d9);
+  border-color: #8b5cf6;
 }
 
 .sidebar-bottom {
@@ -126,8 +130,8 @@ h1, h2, h3, h4 {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #243a54;
-  color: var(--gold);
+  background: #35245a;
+  color: var(--purple-light);
   font-weight: 700;
   border: 1px solid var(--border);
 }
@@ -145,18 +149,20 @@ h1, h2, h3, h4 {
 .main-area {
   min-height: 100vh;
   margin-left: 255px;
+  min-width: 0;
 }
 
 .topbar {
-  height: 88px;
+  min-height: 88px;
   position: sticky;
   top: 0;
   z-index: 50;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 0 30px;
-  background: rgba(7, 18, 34, .94);
+  background: rgba(13, 11, 24, .96);
   border-bottom: 1px solid var(--border);
   backdrop-filter: blur(12px);
 }
@@ -166,29 +172,92 @@ h1, h2, h3, h4 {
   display: flex;
   align-items: center;
   gap: 16px;
+  min-width: 0;
 }
+
+/* Top-right controls */
+
+.topbar-right {
+  margin-left: auto;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+/* My Teams dropdown - supports both class names */
+
+.team-select-wrap,
+.team-selector {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.team-select-wrap select,
+.team-selector select {
+  width: 150px;
+  min-width: 110px;
+  height: 40px;
+  padding: 0 30px 0 12px;
+
+  background: #211a38 !important;
+  color: #c4b5fd !important;
+
+  border: 1px solid #8b5cf6;
+  border-radius: 10px;
+
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+
+  outline: none;
+  cursor: pointer;
+  appearance: auto;
+  -webkit-appearance: menulist;
+}
+
+/* Dropdown options */
+
+.team-select-wrap select option,
+.team-selector select option {
+  background-color: #211a38;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* Placeholder / My Teams visibility */
+
+.team-select-wrap select:invalid,
+.team-selector select:invalid {
+  color: #c4b5fd !important;
+}
+
+.team-select-wrap select:focus,
+.team-selector select:focus {
+  border-color: #c4b5fd;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, .2);
+}
+
+/* Refresh and other topbar icon buttons */
 
 .icon-button,
 .menu-toggle,
 .mobile-close {
   border: 1px solid var(--border);
-  background: var(--panel);
-  color: var(--text);
+  background: var(--panel2);
+  color: var(--purple-light);
   border-radius: 8px;
   padding: 9px;
+}
+
+.icon-button:hover {
+  background: #35245a;
+  border-color: var(--purple);
 }
 
 .menu-toggle,
 .mobile-close {
   display: none;
-}
-
-.team-select-wrap select {
-  background: var(--panel);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px 14px;
 }
 
 .page-content {
@@ -207,7 +276,7 @@ h1, h2, h3, h4 {
 }
 
 .eyebrow {
-  color: var(--gold);
+  color: var(--purple-light);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -225,8 +294,8 @@ h1, h2, h3, h4 {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #1a3049;
-  color: var(--gold);
+  background: #35245a;
+  color: var(--purple-light);
   border-radius: 12px;
   padding: 14px;
 }
@@ -352,12 +421,12 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--gold);
+  border-color: var(--purple);
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: #71839b;
+  color: #9185aa;
 }
 
 .form-field {
@@ -391,16 +460,16 @@ textarea::placeholder {
   justify-content: center;
   gap: 8px;
   padding: 11px 20px;
-  border: 1px solid var(--gold);
+  border: 1px solid var(--purple);
   border-radius: 8px;
-  background: var(--gold);
-  color: #101b2b;
+  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+  color: #fff;
   font-weight: 700;
   transition: .2s;
 }
 
 .app-button:hover {
-  background: #f3c96e;
+  background: linear-gradient(135deg, #a78bfa, #7c3aed);
 }
 
 .text-button {
@@ -426,12 +495,12 @@ textarea::placeholder {
 }
 
 .team-card.selected {
-  border-color: var(--gold);
-  background: #13263c;
+  border-color: var(--purple);
+  background: #211a38;
 }
 
 .selected-label {
-  color: var(--gold);
+  color: var(--purple-light);
   font-size: 11px;
   font-weight: 700;
 }
@@ -457,7 +526,7 @@ textarea::placeholder {
 }
 
 .match-date {
-  color: var(--gold);
+  color: var(--purple-light);
   font-size: 12px;
 }
 
@@ -500,8 +569,8 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #243a54;
-  color: var(--gold);
+  background: #35245a;
+  color: var(--purple-light);
   font-size: 25px;
 }
 
@@ -576,8 +645,10 @@ textarea::placeholder {
   }
 
   .topbar {
-    height: 70px;
-    padding: 0 16px;
+    min-height: 70px;
+    height: auto;
+    padding: 10px 16px;
+    gap: 8px;
   }
 
   .page-content {
@@ -606,7 +677,26 @@ textarea::placeholder {
   }
 
   .topbar {
-    padding: 0 12px;
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  .topbar-right {
+    gap: 6px;
+  }
+
+  .top-left {
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .team-select-wrap select,
+  .team-selector select {
+    width: 112px;
+    min-width: 0;
+    height: 36px;
+    padding: 0 5px;
+    font-size: 11px;
   }
 
   .page-content {
@@ -620,5 +710,28 @@ textarea::placeholder {
   .profile-summary {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .icon-button {
+    padding: 7px;
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 360px) {
+  .team-select-wrap select,
+  .team-selector select {
+    width: 95px;
+    font-size: 10px;
+  }
+
+  .topbar {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .topbar-right,
+  .top-left {
+    gap: 4px;
   }
 }
