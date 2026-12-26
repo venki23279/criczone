@@ -2349,7 +2349,7 @@ function Dashboard({ session }) {
       </main>
     </div>
   )
-</>
+}
       
 // AUTHENTICATION
 
