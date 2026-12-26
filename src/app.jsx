@@ -2298,15 +2298,6 @@ function Dashboard({ session }) {
                     <UserRound size={15} /> My Profile
                   </button>
 
-                  <button
-                    onClick={() => {
-                      setActivePage('Settings');
-                      setShowProfileMenu(false);
-                    }}
-                  >
-                    <Settings size={15} /> Settings
-                  </button>
-
                   <button onClick={logout}>
                     <LogOut size={15} /> Logout
                   </button>
