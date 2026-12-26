@@ -1806,239 +1806,543 @@ function Dashboard({ session }) {
     return <Empty>Section not found.</Empty>
   }
 
-  // MAIN LAYOUT
+    // MAIN LAYOUT
 
-  
-  // MAIN LAYOUT
-
-  
-return (
-  <div className="app-shell criczone-dark-theme">
-    <style>{`
-      .criczone-dark-theme {
-        --cz-bg: #071510;
-        --cz-sidebar: #0b1e16;
-        --cz-card: #10271c;
-        --cz-card-hover: #163527;
-        --cz-border: rgba(52, 211, 153, 0.15);
-        --cz-green: #10b981;
-        --cz-green-light: #34d399;
-        --cz-text: #f0fdf4;
-        --cz-muted: #94a3a0;
-        min-height: 100vh;
-        background:
-          radial-gradient(ellipse at 80% 0%, rgba(16,185,129,.12), transparent 35%),
-          radial-gradient(ellipse at 10% 90%, rgba(5,150,105,.08), transparent 35%),
-          var(--cz-bg) !important;
-        color: var(--cz-text) !important;
-      }
-
-      .criczone-dark-theme .sidebar {
-        background: linear-gradient(180deg, #0b2117, #07150f) !important;
-        border-right: 1px solid var(--cz-border);
-        color: var(--cz-text);
-      }
-
-      .criczone-dark-theme .brand {
-        color: var(--cz-green-light) !important;
-      }
-
-      .criczone-dark-theme .nav-heading {
-        color: var(--cz-muted) !important;
-      }
-
-      .criczone-dark-theme .nav-link {
-        color: #b7c9bf !important;
-        border-radius: 10px;
-        transition: .2s ease;
-      }
-
-      .criczone-dark-theme .nav-link:hover {
-        background: var(--cz-card-hover) !important;
-        color: white !important;
-      }
-
-      .criczone-dark-theme .nav-link.active {
-        background: linear-gradient(100deg, #047857, #059669) !important;
-        color: white !important;
-        box-shadow: 0 5px 18px rgba(16,185,129,.18);
-      }
-
-      .criczone-dark-theme .sidebar-bottom {
-        border-top: 1px solid var(--cz-border);
-      }
-
-      .criczone-dark-theme .main-area {
-        background: transparent !important;
-        color: var(--cz-text) !important;
-      }
-
-      .criczone-dark-theme .topbar {
-        background: rgba(11, 30, 22, .88) !important;
-        border-bottom: 1px solid var(--cz-border);
-        backdrop-filter: blur(16px);
-        color: var(--cz-text) !important;
-      }
-
-      .criczone-dark-theme .topbar h2,
-      .criczone-dark-theme .panel h2,
-      .criczone-dark-theme .stat-card h2,
-      .criczone-dark-theme .panel strong {
-        color: var(--cz-text);
-      }
-
-      .criczone-dark-theme .topbar p,
-      .criczone-dark-theme .panel p,
-      .criczone-dark-theme .stat-card p,
-      .criczone-dark-theme small {
-        color: var(--cz-muted);
-      }
-
-      .criczone-dark-theme .page-content {
-        background: transparent !important;
-      }
-
-      .criczone-dark-theme .panel,
-      .criczone-dark-theme .stat-card,
-      .criczone-dark-theme .player-card,
-      .criczone-dark-theme .team-card,
-      .criczone-dark-theme .match-card {
-        background: linear-gradient(145deg, #122c20, #0d2118) !important;
-        border: 1px solid var(--cz-border) !important;
-        border-radius: 16px;
-        color: var(--cz-text) !important;
-        box-shadow: 0 8px 25px rgba(0,0,0,.16);
-        transition: transform .2s ease, border-color .2s ease;
-      }
-
-      .criczone-dark-theme .stat-card:hover,
-      .criczone-dark-theme .player-card:hover,
-      .criczone-dark-theme .team-card:hover {
-        transform: translateY(-3px);
-        border-color: rgba(52,211,153,.4) !important;
-      }
-
-      .criczone-dark-theme .stat-icon,
-      .criczone-dark-theme .welcome-icon {
-        background: rgba(16,185,129,.14) !important;
-        color: var(--cz-green-light) !important;
-        border-radius: 14px;
-      }
-
-      .criczone-dark-theme .welcome-section {
-        background:
-          radial-gradient(circle at 85% 20%, rgba(52,211,153,.2), transparent 30%),
-          linear-gradient(120deg, #064e3b, #0b2117) !important;
-        border: 1px solid var(--cz-border);
-        border-radius: 20px;
-        color: white !important;
-      }
-
-      .criczone-dark-theme .welcome-section h1,
-      .criczone-dark-theme .welcome-section p {
-        color: white !important;
-      }
-
-      .criczone-dark-theme input,
-      .criczone-dark-theme select,
-      .criczone-dark-theme textarea {
-        background: #091b13 !important;
-        color: #f0fdf4 !important;
-        border: 1px solid rgba(148,163,184,.22) !important;
-        border-radius: 9px;
-      }
-
-      .criczone-dark-theme input::placeholder,
-      .criczone-dark-theme textarea::placeholder {
-        color: #71877a !important;
-      }
-
-      .criczone-dark-theme button:not(.nav-link):not(.mobile-overlay) {
-        transition: .2s ease;
-      }
-
-      .criczone-dark-theme .app-button:not(.text-button) {
-        background: linear-gradient(110deg, #059669, #10b981) !important;
-        color: white !important;
-        border: none;
-        border-radius: 10px;
-      }
-
-      .criczone-dark-theme .app-button:not(:disabled):hover {
-        filter: brightness(1.12);
-        transform: translateY(-1px);
-      }
-
-      .criczone-dark-theme .icon-button {
-        background: #153526 !important;
-        color: var(--cz-green-light) !important;
-        border: 1px solid var(--cz-border);
-      }
-
-      .criczone-dark-theme .profile-dropdown {
-        background: #10271c !important;
-        border: 1px solid var(--cz-border);
-        color: var(--cz-text) !important;
-        box-shadow: 0 15px 40px rgba(0,0,0,.4);
-      }
-
-      .criczone-dark-theme .profile-dropdown button {
-        color: var(--cz-text) !important;
-      }
-
-      .criczone-dark-theme .profile-dropdown button:hover {
-        background: #1a3b2b !important;
-      }
-
-      .criczone-dark-theme .team-select-wrap {
-        background: #10271c !important;
-        border: 1px solid var(--cz-border);
-        color: var(--cz-green-light);
-        border-radius: 10px;
-      }
-
-      .criczone-dark-theme .team-select-wrap select {
-        background: transparent !important;
-        border: none !important;
-      }
-
-      .criczone-dark-theme .match-row,
-      .criczone-dark-theme .expense-row,
-      .criczone-dark-theme .settings-row {
-        border-bottom: 1px solid var(--cz-border);
-      }
-
-      .criczone-dark-theme .empty-state {
-        color: var(--cz-muted);
-      }
-
-      .criczone-dark-theme .footer {
-        color: #71877a;
-        border-top: 1px solid var(--cz-border);
-      }
-
-      .criczone-dark-theme .notice {
-        border-radius: 10px;
-      }
-
-      @media (max-width: 768px) {
-        .criczone-dark-theme .topbar {
-          padding: 12px;
+  return (
+    <div className="app-shell criczone-purple-theme">
+      <style>{`
+        .criczone-purple-theme {
+          --cz-bg: #0d0b18;
+          --cz-sidebar: #100d20;
+          --cz-card: #19142b;
+          --cz-card2: #211a38;
+          --cz-border: rgba(167, 139, 250, .16);
+          --cz-purple: #8b5cf6;
+          --cz-purple-light: #c4b5fd;
+          --cz-text: #f5f3ff;
+          --cz-muted: #a49bbd;
+          min-height: 100vh;
+          color: var(--cz-text);
+          background:
+            radial-gradient(ellipse at 75% 0%, rgba(139,92,246,.15), transparent 38%),
+            radial-gradient(ellipse at 5% 85%, rgba(124,58,237,.10), transparent 35%),
+            var(--cz-bg);
+          font-family: Inter, system-ui, sans-serif;
         }
 
-        .criczone-dark-theme .welcome-section {
+        .criczone-purple-theme * {
+          box-sizing: border-box;
+        }
+
+        .criczone-purple-theme .sidebar {
+          background: linear-gradient(180deg, #15102a, #100d20);
+          border-right: 1px solid var(--cz-border);
+          color: var(--cz-text);
+        }
+
+        .criczone-purple-theme .brand {
+          color: var(--cz-purple-light);
+          font-weight: 900;
+          letter-spacing: 1.5px;
+        }
+
+        .criczone-purple-theme .nav-heading {
+          color: #81769f;
+          letter-spacing: 1.5px;
+          font-size: 10px;
+          font-weight: 800;
+          text-transform: uppercase;
+        }
+
+        .criczone-purple-theme .nav-link {
+          color: #b8afcf;
+          border-radius: 12px;
+          transition: .2s ease;
+        }
+
+        .criczone-purple-theme .nav-link:hover {
+          background: rgba(139,92,246,.13);
+          color: white;
+        }
+
+        .criczone-purple-theme .nav-link.active {
+          background: linear-gradient(110deg, #6d28d9, #8b5cf6);
+          color: white;
+          box-shadow: 0 7px 22px rgba(124,58,237,.25);
+        }
+
+        .criczone-purple-theme .sidebar-bottom {
+          border-top: 1px solid var(--cz-border);
+        }
+
+        .criczone-purple-theme .main-area {
+          background: transparent;
+          color: var(--cz-text);
+          min-width: 0;
+        }
+
+        .criczone-purple-theme .topbar {
+          background: rgba(16,13,32,.86);
+          border-bottom: 1px solid var(--cz-border);
+          backdrop-filter: blur(18px);
+          color: var(--cz-text);
+        }
+
+        .criczone-purple-theme .topbar h2,
+        .criczone-purple-theme .panel h2,
+        .criczone-purple-theme .stat-card h2,
+        .criczone-purple-theme .panel strong {
+          color: var(--cz-text);
+        }
+
+        .criczone-purple-theme .topbar p,
+        .criczone-purple-theme .panel p,
+        .criczone-purple-theme .stat-card p,
+        .criczone-purple-theme small {
+          color: var(--cz-muted);
+        }
+
+        .criczone-purple-theme .page-content {
+          background: transparent;
+          color: var(--cz-text);
+        }
+
+        .criczone-purple-theme .panel,
+        .criczone-purple-theme .stat-card,
+        .criczone-purple-theme .player-card,
+        .criczone-purple-theme .team-card,
+        .criczone-purple-theme .match-card {
+          background: linear-gradient(145deg, #211a38, #171328);
+          border: 1px solid var(--cz-border);
+          border-radius: 18px;
+          color: var(--cz-text);
+          box-shadow: 0 12px 35px rgba(0,0,0,.20);
+          transition: transform .2s ease, border-color .2s ease;
+        }
+
+        .criczone-purple-theme .panel {
+          padding: 22px;
+        }
+
+        .criczone-purple-theme .stat-card:hover,
+        .criczone-purple-theme .player-card:hover,
+        .criczone-purple-theme .team-card:hover {
+          transform: translateY(-3px);
+          border-color: rgba(167,139,250,.42);
+        }
+
+        .criczone-purple-theme .stat-icon,
+        .criczone-purple-theme .welcome-icon {
+          background: rgba(139,92,246,.17);
+          color: var(--cz-purple-light);
           border-radius: 15px;
         }
 
-        .criczone-dark-theme .stats-grid {
-          gap: 12px;
+        .criczone-purple-theme .welcome-section {
+          background:
+            radial-gradient(circle at 85% 20%, rgba(196,181,253,.2), transparent 32%),
+            linear-gradient(120deg, #3b1d70, #1b1430 75%);
+          border: 1px solid rgba(167,139,250,.22);
+          border-radius: 22px;
+          color: white;
         }
 
-        .criczone-dark-theme .panel {
-          border-radius: 13px;
+        .criczone-purple-theme .welcome-section h1,
+        .criczone-purple-theme .welcome-section p {
+          color: white;
         }
-      }
-    }
+
+        .criczone-purple-theme input,
+        .criczone-purple-theme select,
+        .criczone-purple-theme textarea {
+          background: #100d20;
+          color: #f5f3ff;
+          border: 1px solid rgba(167,139,250,.22);
+          border-radius: 10px;
+          outline: none;
+        }
+
+        .criczone-purple-theme input:focus,
+        .criczone-purple-theme select:focus,
+        .criczone-purple-theme textarea:focus {
+          border-color: var(--cz-purple);
+          box-shadow: 0 0 0 3px rgba(139,92,246,.13);
+        }
+
+        .criczone-purple-theme input::placeholder,
+        .criczone-purple-theme textarea::placeholder {
+          color: #746b8e;
+        }
+
+        .criczone-purple-theme .app-button:not(.text-button):not(.danger-button) {
+          background: linear-gradient(110deg, #6d28d9, #8b5cf6);
+          color: white;
+          border: 1px solid rgba(196,181,253,.15);
+          border-radius: 11px;
+          box-shadow: 0 5px 16px rgba(124,58,237,.18);
+        }
+
+        .criczone-purple-theme .app-button:not(:disabled):hover {
+          filter: brightness(1.13);
+          transform: translateY(-1px);
+        }
+
+        .criczone-purple-theme .app-button:disabled {
+          opacity: .55;
+          cursor: not-allowed;
+        }
+
+        .criczone-purple-theme .text-button {
+          color: var(--cz-purple-light);
+          background: rgba(139,92,246,.10);
+          border: 1px solid var(--cz-border);
+          border-radius: 10px;
+        }
+
+        .criczone-purple-theme .danger-button {
+          background: rgba(239,68,68,.13);
+          color: #fca5a5;
+          border: 1px solid rgba(239,68,68,.22);
+          border-radius: 10px;
+        }
+
+        .criczone-purple-theme .icon-button {
+          background: #292044;
+          color: var(--cz-purple-light);
+          border: 1px solid var(--cz-border);
+          border-radius: 10px;
+        }
+
+        .criczone-purple-theme .icon-button.danger {
+          color: #fca5a5;
+          background: rgba(239,68,68,.10);
+        }
+
+        .criczone-purple-theme .profile-dropdown {
+          background: #211a38;
+          border: 1px solid var(--cz-border);
+          color: var(--cz-text);
+          box-shadow: 0 18px 45px rgba(0,0,0,.4);
+          border-radius: 14px;
+        }
+
+        .criczone-purple-theme .profile-dropdown button {
+          color: var(--cz-text);
+        }
+
+        .criczone-purple-theme .profile-dropdown button:hover {
+          background: rgba(139,92,246,.14);
+        }
+
+        .criczone-purple-theme .team-select-wrap {
+          background: #211a38;
+          border: 1px solid var(--cz-border);
+          color: var(--cz-purple-light);
+          border-radius: 11px;
+        }
+
+        .criczone-purple-theme .team-select-wrap select {
+          background: transparent;
+          border: none;
+        }
+
+        .criczone-purple-theme .match-row,
+        .criczone-purple-theme .expense-row,
+        .criczone-purple-theme .settings-row {
+          border-bottom: 1px solid var(--cz-border);
+        }
+
+        .criczone-purple-theme .empty-state {
+          color: var(--cz-muted);
+          padding: 22px 10px;
+        }
+
+        .criczone-purple-theme .footer {
+          color: #81769f;
+          border-top: 1px solid var(--cz-border);
+        }
+
+        .criczone-purple-theme .notice {
+          border-radius: 11px;
+        }
+
+        .criczone-purple-theme .search-box {
+          background: #100d20;
+          border: 1px solid var(--cz-border);
+          border-radius: 11px;
+        }
+
+        .criczone-purple-theme .search-box input {
+          border: none;
+          background: transparent;
+        }
+
+        .criczone-purple-theme .team-card.selected {
+          border-color: var(--cz-purple);
+          background: linear-gradient(120deg, rgba(109,40,217,.25), #211a38);
+        }
+
+        .criczone-purple-theme .selected-label {
+          color: var(--cz-purple-light);
+        }
+
+        .criczone-purple-theme .mobile-overlay {
+          background: rgba(5,3,12,.72);
+          backdrop-filter: blur(3px);
+        }
+
+        .criczone-purple-theme .loading-indicator {
+          color: var(--cz-purple-light);
+        }
+
+        @media (max-width: 768px) {
+          .criczone-purple-theme .topbar {
+            padding: 12px;
+          }
+
+          .criczone-purple-theme .welcome-section {
+            border-radius: 16px;
+          }
+
+          .criczone-purple-theme .stats-grid {
+            gap: 12px;
+          }
+
+          .criczone-purple-theme .panel {
+            padding: 16px;
+            border-radius: 14px;
+          }
+
+          .criczone-purple-theme .topbar h2 {
+            font-size: 17px;
+          }
+        }
+      `}</style>
+
+      {mobileMenu && (
+        <button
+          type="button"
+          className="mobile-overlay"
+          aria-label="Close navigation menu"
+          onClick={() => setMobileMenu(false)}
+        />
+      )}
+
+      <aside className={`sidebar ${mobileMenu ? 'open' : ''}`}>
+        <div className="sidebar-brand">
+          <div className="brand">
+            <Trophy size={25} />
+            <span>CRICKZONE</span>
+          </div>
+          <button
+            type="button"
+            className="icon-button sidebar-close"
+            onClick={() => setMobileMenu(false)}
+            aria-label="Close menu"
+          >
+            <X size={19} />
+          </button>
+        </div>
+
+        <div className="nav-heading">MAIN MENU</div>
+
+        <nav className="sidebar-nav">
+          {navigation.map(item => {
+            const Icon = item.icon
+
+            return (
+              <button
+                type="button"
+                key={item.name}
+                className={`nav-link ${activePage === item.name ? 'active' : ''}`}
+                onClick={() => {
+                  setActivePage(item.name)
+                  setMobileMenu(false)
+                  setShowProfileMenu(false)
+                }}
+              >
+                <Icon size={19} />
+                <span>{item.name}</span>
+              </button>
+            )
+          })}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="sidebar-user">
+            <div className="user-avatar">
+              {(profile?.full_name || session.user.email || 'C')
+                .charAt(0).toUpperCase()}
+            </div>
+            <div className="sidebar-user-info">
+              <strong>{profile?.full_name || 'CrickZone User'}</strong>
+              <small>{currentTeam?.role || 'CrickZone Member'}</small>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="nav-link logout-link"
+            onClick={logout}
+          >
+            <LogOut size={18} />
+            <span>Sign out</span>
+          </button>
+        </div>
+      </aside>
+
+      <main className="main-area">
+        <header className="topbar">
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="icon-button mobile-menu-button"
+              onClick={() => setMobileMenu(true)}
+              aria-label="Open navigation"
+            >
+              <Menu size={21} />
+            </button>
+
+            <div>
+              <h2>{activePage}</h2>
+              <p>Welcome back to your cricket community</p>
+            </div>
+          </div>
+
+          <div className="topbar-actions">
+            {teams.length > 0 && (
+              <div className="team-select-wrap">
+                <Trophy size={17} />
+                <select
+                  value={selectedTeam}
+                  onChange={e => changeTeam(e.target.value)}
+                  aria-label="Select team"
+                >
+                  {teams.map(team => (
+                    <option key={team.id} value={team.id}>
+                      {team.team_name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={15} />
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="icon-button refresh-button"
+              onClick={() => loadData(selectedTeam)}
+              disabled={loading}
+              aria-label="Refresh data"
+              title="Refresh"
+            >
+              <RefreshCw size={18} className={loading ? 'spin' : ''} />
+            </button>
+
+            <div className="profile-menu-wrap">
+              <button
+                type="button"
+                className="profile-trigger"
+                onClick={() => setShowProfileMenu(value => !value)}
+                aria-expanded={showProfileMenu}
+              >
+                <span className="user-avatar">
+                  {(profile?.full_name || session.user.email || 'C')
+                    .charAt(0).toUpperCase()}
+                </span>
+                <span className="profile-trigger-name">
+                  {profile?.full_name || 'My Account'}
+                </span>
+                <ChevronDown size={16} />
+              </button>
+
+              {showProfileMenu && (
+                <div className="profile-dropdown">
+                  <div className="profile-dropdown-header">
+                    <strong>{profile?.full_name || 'CrickZone User'}</strong>
+                    <small>{session.user.email}</small>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivePage('Profile')
+                      setShowProfileMenu(false)
+                    }}
+                  >
+                    <UserRound size={17} /> My Profile
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivePage('Settings')
+                      setShowProfileMenu(false)
+                    }}
+                  >
+                    <Settings size={17} /> Settings
+                  </button>
+
+                  <button type="button" onClick={logout}>
+                    <LogOut size={17} /> Sign out
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <div className="page-content">
+          {(message || error) && (
+            <div className={`notice ${error ? 'error' : 'success'}`}>
+              <span>{error || message}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setMessage('')
+                  setError('')
+                }}
+                aria-label="Dismiss notification"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
+
+          {loading && (
+            <div className="loading-indicator">
+              <RefreshCw size={17} className="spin" />
+              <span>Loading your team data...</span>
+            </div>
+          )}
+
+          {!loading && !selectedTeam && activePage !== 'Teams' && activePage !== 'Load Public Matches' && (
+            <div className="panel no-team-panel">
+              <div className="stat-icon">
+                <Trophy size={25} />
+              </div>
+              <h2>Welcome to CrickZone!</h2>
+              <p>Create your first cricket team or join an existing team to get started.</p>
+              <AppButton onClick={() => setActivePage('Teams')}>
+                <Plus size={17} /> Create Your Team
+              </AppButton>
+            </div>
+          )}
+
+          {pageContent()}
+        </div>
+
+        <footer className="footer">
+          CRICKZONE · PLAY TOGETHER
+        </footer>
+      </main>
+    </div>
+  )
+}
+
+// AUTHENTICATION
+
+
       
 // AUTHENTICATION
 
